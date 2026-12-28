@@ -1,0 +1,125 @@
+// Quizzens 26 spørgsmål. Alle er midlertidige (placeholder), til de rigtige er skrevet.
+// Hjul efter nr. 5, 10, 15, 20 og 25. Motoren blander selv svarmuligheder og tidslinjer.
+// Behold hvert spørgsmåls id, hvis du kun retter tekst.
+
+const P = { placeholder: true };
+
+export const QUESTIONS = [
+  // ---------- 1-5 ----------
+  { ...P, id: "p01", type: "lyn", category: "Nytår i verden", seconds: 20, bomb: false,
+    text: "Hvor mange vindruer spiser man traditionelt ved midnat nytårsaften i Spanien?",
+    options: ["12", "7", "24", "10"], correct: 0 },
+  { ...P, id: "p02", type: "taet", category: "Danmark", seconds: 30,
+    text: "Hvilket år åbnede Tivoli i København?",
+    min: 1750, max: 1950, step: 1, unit: "", answer: 1843 },
+  { ...P, id: "p03", type: "tidslinje", category: "Rumfart", seconds: 40,
+    text: "Placér begivenhederne i rækkefølge, ældste først",
+    items: [
+      { label: "Sputnik 1 sendes i kredsløb", when: "1957" },
+      { label: "Jurij Gagarin flyver i rummet", when: "1961" },
+      { label: "De første mennesker går på Månen", when: "1969" },
+      { label: "Hubble-teleskopet sendes op", when: "1990" },
+    ] },
+  { ...P, id: "p04", type: "lyn", category: "Rummet", seconds: 20, bomb: true,
+    text: "Hvilken planet er tættest på Solen?",
+    options: ["Venus", "Merkur", "Mars", "Jorden"], correct: 1 },
+  { ...P, id: "p05", type: "kort", category: "Verden", seconds: 40, map: "verden",
+    text: "Hvor ligger det berømte operahus i Sydney?",
+    answer: { lon: 151.215, lat: -33.857 }, label: "Sydney, Australien" },
+
+  // ---------- 6-10 ----------
+  { ...P, id: "p06", type: "vaeddemaal", category: "Dyr", seconds: 30,
+    text: "Hvor mange hjerter har en ottearmet blæksprutte?",
+    options: ["1", "2", "3", "8"], correct: 2 },
+  { ...P, id: "p07", type: "lyn", category: "Nytårs-tv", seconds: 20, bomb: false,
+    text: "Hvad hedder butleren i '90-års fødselsdagen'?",
+    options: ["Alfred", "Winston", "Charles", "James"], correct: 3 },
+  { ...P, id: "p08", type: "tidslinje", category: "Danmarkshistorie", seconds: 40,
+    text: "Placér begivenhederne i rækkefølge, ældste først",
+    items: [
+      { label: "Danmarks første grundlov", when: "1849" },
+      { label: "Kvinder får stemmeret til Folketinget", when: "1915" },
+      { label: "Danmark kommer med i EF", when: "1973" },
+      { label: "Storebæltsbroen åbner for biler", when: "1998" },
+      { label: "Øresundsbroen åbner", when: "2000" },
+    ] },
+  { ...P, id: "p09", type: "kort", category: "Danmark", seconds: 40, map: "danmark",
+    text: "Hvor ligger Skagen?",
+    answer: { lon: 10.584, lat: 57.721 }, label: "Skagen" },
+  { ...P, id: "p10", type: "lyn", category: "Kemi", seconds: 20, bomb: true,
+    text: "Hvilket grundstof har symbolet Au?",
+    options: ["Guld", "Sølv", "Aluminium", "Kobber"], correct: 0 },
+
+  // ---------- 11-15 ----------
+  { ...P, id: "p11", type: "taet", category: "Bjerge", seconds: 30,
+    text: "Hvor højt er Mount Everest?",
+    min: 5000, max: 10000, step: 1, unit: "m", answer: 8849 },
+  { ...P, id: "p12", type: "lyn", category: "Kalenderen", seconds: 20, bomb: false,
+    text: "Hvor mange dage er der i et skudår?",
+    options: ["364", "365", "366", "367"], correct: 2 },
+  { ...P, id: "p13", type: "vaeddemaal", category: "Hovedstæder", seconds: 30,
+    text: "Hvad er hovedstaden i Australien?",
+    options: ["Sydney", "Canberra", "Melbourne", "Perth"], correct: 1 },
+  { ...P, id: "p14", type: "tidslinje", category: "Opfindelser", seconds: 40,
+    text: "Placér gennembruddene i rækkefølge, ældste først",
+    items: [
+      { label: "Bell får patent på telefonen", when: "1876" },
+      { label: "Brødrene Wright flyver med motor", when: "1903" },
+      { label: "Fleming opdager penicillin", when: "1928" },
+      { label: "World Wide Web bliver foreslået", when: "1989" },
+    ] },
+  { ...P, id: "p15", type: "taet", category: "Kroppen", seconds: 30,
+    text: "Hvor mange knogler har et voksent menneske normalt?",
+    min: 100, max: 400, step: 1, unit: "knogler", answer: 206 },
+
+  // ---------- 16-20 ----------
+  { ...P, id: "p16", type: "lyn", category: "Nytår i verden", seconds: 20, bomb: false,
+    text: "I hvilken by falder den store nytårskugle på Times Square?",
+    options: ["London", "Chicago", "Los Angeles", "New York"], correct: 3 },
+  { ...P, id: "p17", type: "kort", category: "Verden", seconds: 40, map: "verden",
+    text: "Hvor ligger inkabyen Machu Picchu?",
+    answer: { lon: -72.545, lat: -13.163 }, label: "Machu Picchu, Peru" },
+  { ...P, id: "p18", type: "lyn", category: "Have", seconds: 20, bomb: true,
+    text: "Hvilket hav er verdens største?",
+    options: ["Atlanterhavet", "Stillehavet", "Det Indiske Ocean", "Middelhavet"], correct: 1 },
+  { ...P, id: "p19", type: "vaeddemaal", category: "Nytårsmusik", seconds: 30,
+    text: "Hvilken gruppe udgav sangen 'Happy New Year' på et album fra 1980?",
+    options: ["ABBA", "Bee Gees", "Boney M.", "Roxette"], correct: 0 },
+  { ...P, id: "p20", type: "taet", category: "Kalenderen", seconds: 30,
+    text: "Hvor mange minutter er der i januar?",
+    min: 20000, max: 60000, step: 10, unit: "minutter", answer: 44640 },
+
+  // ---------- 21-25 ----------
+  { ...P, id: "p21", type: "lyn", category: "Musik", seconds: 20, bomb: false,
+    text: "Hvor mange tangenter har et almindeligt klaver?",
+    options: ["76", "80", "88", "96"], correct: 2 },
+  { ...P, id: "p22", type: "tidslinje", category: "Årets gang", seconds: 40,
+    text: "Placér dagene i rækkefølge fra januar til december",
+    items: [
+      { label: "Valentinsdag", when: "14. februar" },
+      { label: "Grundlovsdag", when: "5. juni" },
+      { label: "Sankthansaften", when: "23. juni" },
+      { label: "Mortensaften", when: "10. november" },
+      { label: "Lillejuleaften", when: "23. december" },
+    ] },
+  { ...P, id: "p23", type: "taet", category: "Metaller", seconds: 30,
+    text: "Ved hvilken temperatur smelter guld? (hele grader)",
+    min: 200, max: 2000, step: 1, unit: "°C", answer: 1064 },
+  { ...P, id: "p24", type: "vaeddemaal", category: "Fyrværkeri", seconds: 30,
+    text: "Hvilket metal giver fyrværkeri en grøn farve?",
+    options: ["Strontium", "Natrium", "Calcium", "Barium"], correct: 3 },
+  { ...P, id: "p25", type: "kort", category: "Danmark", seconds: 40, map: "danmark",
+    text: "Hvor ligger Ribe, Danmarks ældste by?",
+    answer: { lon: 8.762, lat: 55.328 }, label: "Ribe" },
+
+  // ---------- 26: finalen ----------
+  { ...P, id: "p26", type: "tidslinje", category: "Nytår i verden", seconds: 40,
+    text: "Hvor bliver det først nytår? Placér byerne, tidligst først",
+    items: [
+      { label: "Auckland", when: "kl. 12 dansk tid" },
+      { label: "Sydney", when: "kl. 14 dansk tid" },
+      { label: "Tokyo", when: "kl. 16 dansk tid" },
+      { label: "København", when: "kl. 24 dansk tid" },
+      { label: "New York", when: "kl. 6 dansk tid 1. januar" },
+    ] },
+];

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>A mobil: straffehjul</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#fdf6e6}a:hover{color:#fdf6e6}
+@media (prefers-reduced-motion:reduce){.wheel{transition:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #0c2430; color: #fdf6e6; font-family: Outfit, system-ui, sans-serif; padding: 44px 20px 32px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center">
+<svg aria-hidden="true" width="390" height="844" viewBox="0 0 390 844" style="position: absolute; inset: 0"><path d="M0 844V700H50V670H110V715H170V650L195 625L220 650V700H290V660H345V690H390V844Z" fill="#174650"></path></svg>
+<div style="position: relative; display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-family: Outfit, system-ui, sans-serif; font-size: 40px; line-height: 1.05; font-weight: 800">Tid til straffehjulet</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.4">Du er nummer 2 af 5 siden sidste hjul</p>
+</div>
+<div style="position: relative; width: 340px; height: 340px">
+<div class="wheel" style="width: 340px; height: 340px; transform: {{turn}}; transition: transform 3s cubic-bezier(.12,.7,.1,1)"><svg width="340" height="340" viewBox="-160 -160 320 320" aria-hidden="true" style="display: block"><circle r="158" fill="#fdf6e6"></circle><g transform="rotate(0)"><path d="M0 0L-57.4 -138.6A150 150 0 0 1 57.4 -138.6Z" fill="#8fe3c8" stroke="#0c2430" stroke-width="3"></path><text y="-112" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">Gå fri</text></g><g transform="rotate(45)"><path d="M0 0L-57.4 -138.6A150 150 0 0 1 57.4 -138.6Z" fill="#ff9484" stroke="#0c2430" stroke-width="3"></path><text y="-112" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">Tag en</text><text y="-92" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">tår</text></g><g transform="rotate(90)"><path d="M0 0L-57.4 -138.6A150 150 0 0 1 57.4 -138.6Z" fill="#8fe3c8" stroke="#0c2430" stroke-width="3"></path><text y="-112" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">Giv en</text><text y="-92" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">tår</text></g><g transform="rotate(135)"><path d="M0 0L-57.4 -138.6A150 150 0 0 1 57.4 -138.6Z" fill="#ff9484" stroke="#0c2430" stroke-width="3"></path><text y="-112" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">Syng en</text><text y="-92" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">sang</text></g><g transform="rotate(180)"><path d="M0 0L-57.4 -138.6A150 150 0 0 1 57.4 -138.6Z" fill="#8fe3c8" stroke="#0c2430" stroke-width="3"></path><text y="-112" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">Gå fri</text></g><g transform="rotate(225)"><path d="M0 0L-57.4 -138.6A150 150 0 0 1 57.4 -138.6Z" fill="#ffe08a" stroke="#0c2430" stroke-width="3"></path><text y="-112" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">Dans i</text><text y="-92" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">10 sek.</text></g><g transform="rotate(270)"><path d="M0 0L-57.4 -138.6A150 150 0 0 1 57.4 -138.6Z" fill="#8fe3c8" stroke="#0c2430" stroke-width="3"></path><text y="-112" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">Giv en</text><text y="-92" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">tår</text></g><g transform="rotate(315)"><path d="M0 0L-57.4 -138.6A150 150 0 0 1 57.4 -138.6Z" fill="#ff9484" stroke="#0c2430" stroke-width="3"></path><text y="-112" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">Tag to</text><text y="-92" text-anchor="middle" font-size="17" font-weight="700" fill="#10212a">tårer</text></g><circle r="24" fill="#fdf6e6"></circle><circle r="10" fill="#10212a"></circle></svg></div>
+<svg aria-hidden="true" width="44" height="50" viewBox="0 0 44 50" style="position: absolute; left: 148px; top: -20px"><path d="M4 4H40L22 46Z" fill="#ffe08a" stroke="#0c2430" stroke-width="4" stroke-linejoin="round"></path></svg>
+</div>
+<p aria-live="polite" style="position: relative; margin: 0; font-family: Outfit, system-ui, sans-serif; font-size: 32px; line-height: 1.1; font-weight: 800">{{msg}}</p>
+<button onClick="{{spin}}" style="position: relative; width: 100%; min-height: 64px; border: 0; border-radius: 16px; background: #ffe08a; color: #10212a; font-family: inherit; font-size: 22px; font-weight: 700; cursor: pointer">Drej hjulet</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { rot: 0, msg: 'Tryk for at dreje', busy: false }; }
+componentWillUnmount() { clearTimeout(this.t); }
+renderVals() {
+  const names = ["Gå fri", "Tag en tår", "Giv en tår", "Syng en sang", "Gå fri", "Dans i 10 sek.", "Giv en tår", "Tag to tårer"];
+  const spin = () => {
+    if (this.state.busy) return;
+    const i = Math.floor(Math.random() * 8), now = this.state.rot;
+    const rot = now - (now % 360) + 1800 - i * 45;
+    this.setState({ rot, busy: true, msg: 'Hjulet drejer' });
+    this.t = setTimeout(() => this.setState({ busy: false, msg: names[i] }), 3100);
+  };
+  return { turn: 'rotate(' + this.state.rot + 'deg)', msg: this.state.msg, spin };
+}
+}
+</script>
+</body>
+</html>

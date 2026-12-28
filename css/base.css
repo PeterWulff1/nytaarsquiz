@@ -1,0 +1,44 @@
+/* Fælles farver og grundregler for alle tre sider */
+@font-face {
+  font-family: Outfit;
+  src: url("../vendor/outfit.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --nat: #0c2430;
+  --himmel: #17505a;
+  --by: #174650;
+  --lys: #fdf6e6;
+  --moerk: #10212a;
+  --koral: #ff9484;
+  --mint: #8fe3c8;
+  --gul: #ffe08a;
+  --rod: #7d3b33;
+  /* Spillerfarver */
+  --p0: #ff9484;
+  --p1: #8fe3c8;
+  --p2: #ffe08a;
+  --p3: #9fc5ff;
+  --p4: #f3a6e0;
+  --p5: #c3e88d;
+  --p6: #ffb870;
+  --p7: #d9d2ff;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--nat);
+  color: var(--lys);
+  font-family: Outfit, system-ui, sans-serif;
+  font-weight: 500;
+}
+button, input { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gul); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

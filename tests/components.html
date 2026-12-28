@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test af komponenter</title>
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<style>
+main { max-width: 1240px; margin: 0 auto; padding: 16px 16px 80px; }
+section { max-width: 480px; margin: 0 auto 56px; }
+section.bred { max-width: none; }
+h1, h2 { font-weight: 800; line-height: 1.1; }
+h2 { font-size: 28px; margin: 0 0 14px; }
+.log { font-size: 16px; min-height: 24px; overflow-wrap: anywhere; }
+.knap { min-height: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--gul); color: var(--moerk); font-weight: 700; margin: 4px; }
+#hjul { display: flex; justify-content: center; margin-bottom: 14px; }
+#smaa { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; }
+#visKort { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Test af komponenter</h1>
+
+<section>
+  <h2>Hjul på mobil</h2>
+  <div id="hjul"></div>
+  <div id="hjulKnapper"></div>
+  <button class="knap" id="sent">Drej, 2 sekunder for sent</button>
+  <p class="log" id="hjulLog"></p>
+</section>
+
+<section class="bred">
+  <h2>Hjul på storskærm</h2>
+  <div id="smaa"></div>
+  <button class="knap" id="alle">Drej alle</button>
+</section>
+
+<section>
+  <h2>Tidslinje</h2>
+  <div id="tidslinje"></div>
+  <button class="knap" id="laasTid">Lås</button>
+  <p class="log" id="tidLog"></p>
+</section>
+
+<section>
+  <h2>Skyder</h2>
+  <div id="skyder"></div>
+  <p class="log" id="skyderLog"></p>
+  <div id="skyder2"></div>
+</section>
+
+<section>
+  <h2>Verden, sæt en nål</h2>
+  <div id="verden"></div>
+  <p class="log" id="verdenLog"></p>
+</section>
+
+<section>
+  <h2>Danmark, sæt en nål</h2>
+  <div id="danmark"></div>
+  <p class="log" id="danmarkLog"></p>
+</section>
+
+<section class="bred">
+  <h2>Kort med alles nåle</h2>
+  <div id="visKort"></div>
+</section>
+</main>
+
+<script type="module">
+import { createWheel } from '../js/wheel.js';
+import { timelineInput, sliderInput } from '../js/inputs.js';
+import { createMap } from '../js/map.js';
+const $ = (id) => document.getElementById(id);
+
+const slices = [
+  { kind: 'free', label: 'Gå fri', tone: 'good' },
+  { kind: 'sip', label: 'Tag en\ntår', tone: 'bad' },
+  { kind: 'give', label: 'Giv en\ntår', tone: 'good' },
+  { kind: 'task', label: 'Syng en\nsang', tone: 'neutral' },
+  { kind: 'masterDrinks', label: 'Quizmaster\ndrikker', tone: 'good' },
+  { kind: 'bigSip', label: 'Tag to\ntårer', tone: 'bad' },
+  { kind: 'masterDecides', label: 'Quizmaster\nvælger', tone: 'neutral' },
+  { kind: 'sip', label: 'Lav en\nlille dans', tone: 'bad' },
+];
+const wheel = createWheel(slices, { size: 340 });
+$('hjul').append(wheel.el);
+slices.forEach((s, i) => {
+  const b = Object.assign(document.createElement('button'), { className: 'knap', textContent: i });
+  b.onclick = () => wheel.spinTo(i, Date.now()).then(() => { $('hjulLog').textContent = `Landede på ${i}: ${s.label}`; });
+  $('hjulKnapper').append(b);
+});
+$('sent').onclick = () => wheel.spinTo(3, Date.now() - 2000);
+
+const smaa = [0, 1, 2, 3, 4].map((n) => createWheel([...slices.slice(n), ...slices.slice(0, n)], { size: 196, labels: n > 1 }));
+smaa.forEach((w) => $('smaa').append(w.el));
+$('alle').onclick = () => { const t = Date.now(); smaa.forEach((w, i) => w.spinTo((i * 3) % 8, t)); };
+
+const tid = timelineInput({
+  items: ['Danmark vinder EM i fodbold i Sverige', 'Storebæltsbroen åbner for biler', 'Første mand på månen',
+    'Dronning Margrethe holder sin første nytårstale', 'Berlinmurens fald og Tysklands genforening'],
+  onChange: (v) => { $('tidLog').textContent = JSON.stringify(v); },
+});
+$('tidslinje').append(tid.el);
+$('laasTid').onclick = () => tid.lock();
+
+const skyder = sliderInput({ min: 1900, max: 2025, step: 1, unit: '', onChange: (v) => { $('skyderLog').textContent = v; } });
+$('skyder').append(skyder.el);
+const skyder2 = sliderInput({ min: 0, max: 50000, step: 100, unit: 'kilometer' });
+$('skyder2').append(skyder2.el);
+
+const verden = createMap({ map: 'verden', onPick: (p) => { $('verdenLog').textContent = JSON.stringify(p); } });
+$('verden').append(verden.el);
+const danmark = createMap({ map: 'danmark', color: 0, onPick: (p) => { $('danmarkLog').textContent = JSON.stringify(p); } });
+$('danmark').append(danmark.el);
+
+const vis = [
+  ['verden', [[151.2, -33.9, 'Sydney', true], [103.8, 1.35, 'Spiller 1'], [18.4, -33.9, 'Spiller 2'], [144.9, -37.8, 'Spiller 3'], [174.7, -36.8, 'Spiller 4'], [-70.6, -33.4, 'Spiller 5']]],
+  ['verden', [[2.35, 48.86, 'Paris', true], [4.9, 52.4, 'Spiller 1'], [-0.1, 51.5, 'Spiller 2'], [4.35, 50.85, 'Spiller 3'], [2.1, 41.4, 'Spiller 4'], [12.5, 41.9, 'Spiller 5']]],
+  ['danmark', [[10.58, 57.72, 'Skagen', true], [10.2, 56.16, 'Spiller 1'], [12.57, 55.68, 'Spiller 2'], [14.9, 55.13, 'Spiller 3'], [8.45, 55.47, 'Spiller 4'], [9.92, 57.05, 'Spiller 5']]],
+  ['verden', []],
+].map(([map, list]) => {
+  const m = createMap({ map });
+  m.setPins(list.map(([lon, lat, label, big], i) => ({ lon, lat, label, big, color: big ? undefined : `var(--p${i - 1})` })));
+  $('visKort').append(m.el);
+  return m;
+});
+window.test = { slices, wheel, smaa, tid, skyder, skyder2, verden, danmark, vis };
+</script>
+</body>
+</html>
