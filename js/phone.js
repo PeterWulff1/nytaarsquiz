@@ -890,7 +890,7 @@ function revealScene(v) {
   if (q.type === "tidslinje") {
     const placed = none ? [] : mine.value;
     facit.append(h("p", { class: "svag" }, "Rigtig rækkefølge"), h("ol", { class: "raekke" }, r.correct.map((item, place) =>
-      h("li", { class: placed[place] === item ? "ok" : "" }, h("strong", {}, r.whens?.[item] ?? ""), h("span", {}, q.items[item]),
+      h("li", { class: placed[place] === item ? "ok" : "" }, h("strong", {}, r.whens?.[item] ?? ""), h("span", {}, q.items[item], !none && placed[place] !== item && h("small", {}, `Du satte den som nr. ${placed.indexOf(item) + 1}`)),
         svg(`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${placed[place] === item ? "M4 13l5 5L20 6" : "M6 6l12 12M18 6L6 18"}"/></svg>`)))));
   } else {
     const answer = q.type === "taet" ? (q.unit === "tid" ? minSek(r.correct) : num2(r.correct) + unit) : q.type === "kort" ? r.label : q.options[r.correct];

@@ -181,12 +181,12 @@ html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; touch-action: 
 .vs-ur { position: relative; width: min(74vw, 300px, 40vh); aspect-ratio: 1; border-radius: 50%; touch-action: manipulation !important; cursor: pointer; }
 .vs-ur * { touch-action: inherit; }
 .vs-ur .ur { position: relative; }
-.vs-ur .ur-viser, .vs-ur .ur-lys { transition: opacity .25s; }
+.vs-ur .ur-viser, .vs-ur .ur-lys { transition: opacity .12s; }
 .vs-skjult .ur-viser, .vs-skjult .ur-lys { opacity: 0; }
 .vs-pynt { position: absolute; inset: -20%; opacity: 0; }
 .vs-pynt svg { width: 100%; }
 .vs-ramt .vs-pynt { opacity: 1; animation: brag .7s ease-out; }
-.vs-svar { position: relative; z-index: 1; min-height: 30px; padding-inline: 10px !important; background: var(--nat); font-size: 22px; line-height: 1.3; font-weight: 700; color: var(--gul); font-variant-numeric: tabular-nums; }
+.vs-svar { position: relative; z-index: 1; min-height: 58px; display: grid; place-content: center; text-align: center; padding-inline: 10px !important; background: var(--nat); font-size: 22px; line-height: 1.3; font-weight: 700; color: var(--gul); font-variant-numeric: tabular-nums; }
 .vs-bedst { font-variant-numeric: tabular-nums; }
 .ventespil .knap { min-height: 68px; touch-action: manipulation; }
 .spillere { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
@@ -308,6 +308,7 @@ html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; touch-action: 
 .raekke strong { flex: none; min-width: 48px; max-width: 34%; color: var(--gul); font-variant-numeric: tabular-nums; }
 .raekke svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--koral); stroke-width: 3; }
 .raekke .ok svg { stroke: var(--mint); }
+.raekke small { display: block; margin-top: 2px; font-size: 16px; color: var(--koral); }
 .bombe { --flade: var(--by); padding: 16px 20px; }
 .bombe.ramt { --flade: var(--rod); }
 .glas { display: block; flex: none; height: 190px; }

@@ -115,9 +115,9 @@ export const QUESTIONS = [
     text: "Sæt i rækkefølge efter, hvor længe det varede. Kortest først",
     items: [
       { label: "Den totale solformørkelse", when: "godt 2 minutter" },
-      { label: "Artemis II's tur rundt om Månen", when: "ca. 10 dage" },
+      { label: "Artemis II rundt om Månen", when: "ca. 10 dage" },
       { label: "Sønderthon 2.0", when: "15 døgn" },
       { label: "Regeringsdannelsen", when: "69 dage" },
-      { label: "Rein Me In som nummer 1 i England", when: "23 uger" },
+      { label: "Rein Me In som nr. 1 i England", when: "23 uger" },
     ] },
 ];

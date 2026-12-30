@@ -20,7 +20,7 @@ try:
     def side(url, w, h, touch=True):
         c = b.new_context(viewport={'width': w, 'height': h}, has_touch=touch); c.add_init_script(INIT)
         x = c.new_page(); x.on('pageerror', lambda e: fejl.append(str(e))); x.goto(U + url); return x
-    s = side('skaerm.html', 1280, 720, False); s.wait_for_function("localStorage.getItem('quiz-vaert')")
+    s = side('skaerm.html?proeve', 1280, 720, False); s.wait_for_function("localStorage.getItem('quiz-vaert')")
     def gem(): return json.loads(s.evaluate("localStorage.getItem('quiz-vaert')"))
     def st():
         x = gem()['state']; return json.loads(x) if isinstance(x, str) else x

@@ -1,7 +1,7 @@
 // Stillingen som champagneglas på et dækket bord. Bruges efter hvert facit og i finalen.
 //
 //   createStilling({ h, gaester, max, kol, bredde }) → { el, glas, haeld({ varighed, forsink, start }), ordn, saet, slut, stop }
-//     gaester: [{ pid, navn, fra, til, gevinst }]. fra/til = point før og nu. Rækkefølgen er den, de står i.
+//     gaester: [{ pid, navn, fra, til, svar }]. fra/til = point før og nu. svar = element under point (valgfrit)
 //     max:     point i et fyldt glas. kol: glas pr. række. bredde: rækkens bredde i rem
 //     haeld:   hælder op fra "fra" til "til", mens tallene løber. forsink(i) = ms, før glas nr. i begynder
 //     ordn(pids): glassene bytter plads
@@ -74,7 +74,7 @@ export function createStilling({ h, gaester, max, kol = gaester.length, bredde =
       ...x, svg, nu: x.fra,
       navnEl: h("b", { style: `font-size:${Math.max(1.5, Math.min(kol > 8 || gaester.length > 8 ? 1.5 : 2, (bredde / kol - 0.6) / (x.navn.length * 0.56))).toFixed(2)}rem` }, x.navn), talEl: h("span", { class: "point" }, tal(x.fra)), gevinstEl: h("em", { class: "gevinst" }),
     };
-    g.el = h("div", { class: "gaest" }, svg, g.gevinstEl, h("p", {}, g.navnEl, g.talEl));
+    g.el = h("div", { class: "gaest" }, svg, g.gevinstEl, h("p", {}, g.navnEl, g.talEl), x.svar);
     return g;
   });
   el.append(...glas.map((g) => g.el));

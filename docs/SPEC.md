@@ -169,3 +169,5 @@ grøn og rød sammen ligner jul. Brug kun farverne i `css/base.css`. Skrift: Bod
 - Svarkortene: hjerter, spar, ruder, klør i den rækkefølge, `--k0..3`, `--t0..3`, `--s0..3`, `--l0..3`. Indadbuede hjørner og tynd indre streg.
 - Motoren har `{type:'midnat', ms}` i lobbyen (ventespillet "Ram midnat"); `players[].midnat` er bedste forsøg i ms eller null.
 - Spørgsmål: `ogsaa: [{lon, lat}]` på kort = andre rigtige steder. `unit: "tid"` på taet = sekunder, vist som min:sek. `skaerm.html?proeve` bruger prøvespørgsmålene.
+- Stillingen viser hver gæsts eget svar under glasset (op til 8 spillere). Ved rækkefølge er det fem brikker i gæstens egen orden med numrene fra den rigtige; mørk brik = rigtig plads.
+- "Ram midnat": viseren forsvinder mellem VI og VIII. Start, fart og sted er nye hver runde.

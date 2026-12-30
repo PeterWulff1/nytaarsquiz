@@ -508,6 +508,22 @@ const FASER = {
     if (danmark) stage.classList.add("danmark");
     tilfoej(hoved, titel, boks, ekstra);
 
+    // Hvad gæsten selv svarede. Står under glasset, når stillingen vises.
+    // Rækkefølge: gæstens egen rækkefølge med numrene fra den rigtige. 1 2 3 4 5 = alt rigtigt
+    function gaestensSvar(p) {
+      const x = view.reveal.results[p.pid];
+      if (!x || x.value == null) return h("p", { class: "glas-svar tekst intet" }, "Intet svar");
+      if (q.type === "tidslinje") {
+        return h("div", { class: "glas-svar brikker" }, x.value.map((valgt, i) => {
+          const ok = r.whens[valgt] === r.whens[r.correct[i]];
+          return h("i", { class: ok ? "ok" : "" }, String(ok ? i + 1 : r.correct.indexOf(valgt) + 1));
+        }));
+      }
+      const tekst = q.type === "taet" ? (q.unit && q.unit.length <= 3 ? vaerdi(x.value, q.unit) : q.unit ? tal(x.value) : String(x.value))
+        : q.type === "kort" ? km(x.distance) + " væk" : q.options[x.value];
+      return h("p", { class: "glas-svar tekst" + (x.ok ? "" : " forkert") }, x.ok && ikon(FLUEBEN, ""), tekst);
+    }
+
     // Facit står først alene. Så springer bomben, og til sidst kommer champagneglassene frem
     let glas = null, vist = "facit";
     function bomben() {
@@ -539,21 +555,22 @@ const FASER = {
       vist = "stilling";
       fase.stod = true;
       stage.classList.remove("ryst");
-      stage.className = "fase-reveal stillingen" + (mange ? " mange" : "");
+      stage.className = "fase-reveal stillingen" + (mange ? " mange" : " med-svar" + (q.type === "tidslinje" ? " med-liste" : "") + (view.players.length > 6 ? " trangt" : ""));
       const foer = (p) => Math.max(0, p.total - (view.reveal.results[p.pid]?.points ?? 0));
       const gamle = [...view.players].sort((a, b) => foer(b) - foer(a) || a.rank - b.rank);
       const nye = placering(view);
       const max = Math.max(1, ...view.players.map((p) => p.total));
       const n = view.players.length;
       glas = createStilling({ h, bredde: 75, max: Math.max(max, ...view.players.map(foer)), kol: n > MANGE ? Math.ceil(n / 2) : n,
-        gaester: (med ? gamle : nye).map((p) => ({ pid: p.pid, navn: p.name, fra: med ? foer(p) : p.total, til: p.total })) });
+        gaester: (med ? gamle : nye).map((p) => ({ pid: p.pid, navn: p.name, fra: med ? foer(p) : p.total, til: p.total, svar: mange ? null : gaestensSvar(p) })) });
       const foerer = nye.filter((p) => p.rank === 1 && p.total > 0).map((p) => p.pid);
       const nyFoerer = foerer.length === 1 && foer(gamle[0]) > 0 && gamle[0].pid !== foerer[0];
       const besked = h("p", { class: "ny-foerer", hidden: true }, nyFoerer ? `${nye[0].name} tager føringen` : "");
       stage.replaceChildren(h("div", { class: "stilling-top" }, h("p", {}, `Spørgsmål ${view.qNo} af ${view.qTotal}`),
-        facitTekst && pas("p", "stilling-facit", `Svaret: ${facitTekst}`, 1.75, 1.5), besked),
+        facitTekst && pas("p", "stilling-facit", `Svaret: ${facitTekst}`, 1.75, 1.5),
+        !mange && q.type === "tidslinje" && h("ol", { class: "nummerliste" }, r.correct.map((x, i) => h("li", {}, h("b", {}, String(i + 1)), q.items[x]))), besked),
       h("h1", { class: "skraa stilling-titel" }, "Stillingen"), glas.el);
-      scene.vis(mange ? HIMMEL.stilling.slice(0, 1) : HIMMEL.stilling);
+      scene.vis(mange ? HIMMEL.stilling.slice(0, 1) : q.type === "tidslinje" ? HIMMEL.stilling.slice(1) : HIMMEL.stilling); // ikke bag listen
       const gevinster = () => glas.glas.forEach((g) => {
         const x = view.reveal.results[g.pid];
         if (x) glas.visGevinst(g, plus(x.points), x.points < 0 ? "minus" : x.points ? "" : "nul");
