@@ -1,7 +1,7 @@
 // Spillets motor: ren logik uden DOM og netværk. Se docs/SPEC.md.
 // Al tilstand ligger i ét objekt (S), så spillet kan gemmes og genskabes.
 import { penalty, masterChoices, LABEL, BOMB_TEXT, BLOCKED } from "./content.js";
-import { READ_SECONDS, AWAY_MS, MAX_PLAYERS } from "./indstillinger.js";
+import { READ_SECONDS, AWAY_MS, MAX_PLAYERS, WHEEL_EVERY } from "./indstillinger.js";
 import { WHEELS, WINNER_AGAIN, STEAL_POINTS, TONE } from "./hjulfelter.js";
 
 export const SPIN_MS = 4000; // så længe drejer hjulet på skærmene
@@ -9,7 +9,6 @@ const GRACE_MS = 400; // svar tages imod så længe efter fristen
 const REJOIN_MS = 10000; // så længe venter vi på en mobil, der mistede forbindelsen
 const BET_SECONDS = 20;
 const MIN_BET = 100;
-const WHEEL_EVERY = 5;
 const AGAIN_MS = 2000; // pause fra "Drej igen" lander, til det nye hjul er klar
 const KORT_SKALA = { verden: 3000, danmark: 150 }; // km
 
@@ -19,6 +18,8 @@ const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const isDrink = (v) => v === 1 || v === 2;
 const validPid = (v) => typeof v === "string" && v.length > 0 && v.length <= 64 && v !== "master" && v !== "__proto__";
+// Enheden "tid" er sekunder, der vises som minutter og sekunder: 224 → "3:44"
+export const minSek = (n) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, "0")}`;
 const hasOptions = (q) => q.type === "lyn" || q.type === "vaeddemaal";
 
 // Afstand i km mellem to punkter på jorden (haversine)
@@ -58,7 +59,7 @@ function loadSaved(saved, ids) {
   return null;
 }
 
-export function createEngine({ questions, now = Date.now, rng = Math.random, saved = null, readMs = READ_SECONDS * 1000 }) {
+export function createEngine({ questions, now = Date.now, rng = Math.random, saved = null, readMs = READ_SECONDS * 1000, wheelEvery = WHEEL_EVERY }) {
   const ids = questions.map((q) => q.id);
   const restored = saved ? loadSaved(saved, ids) : null;
   let S = restored || newGame(ids);
@@ -82,7 +83,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
   const player = (pid) => S.players.find((p) => p.pid === pid);
   const question = () => questions[S.qi];
   const isLast = () => S.qi === questions.length - 1;
-  const wheelAfter = (qi) => (qi + 1) % WHEEL_EVERY === 0 && qi < questions.length - 1;
+  const wheelAfter = (qi) => (qi + 1) % wheelEvery === 0 && qi < questions.length - 1;
   const timed = () => S.phase === "bet" || S.phase === "question";
 
   // ---------- Tid ----------
@@ -200,7 +201,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
       const right = value.filter((shown, i) => q.items[S.order[shown]].when === q.items[i].when).length;
       return { share: right / q.items.length, ok: right === q.items.length, distance: null };
     }
-    const distance = q.type === "taet" ? Math.abs(value - q.answer) : distanceKm(value, q.answer);
+    const distance = q.type === "taet" ? Math.abs(value - q.answer) : Math.min(...[q.answer, ...(q.ogsaa || [])].map((sted) => distanceKm(value, sted))); // ogsaa = andre rigtige steder
     const scale = q.type === "taet" ? 0.25 * (q.max - q.min) : KORT_SKALA[q.map];
     const share = Math.max(0, 1 - distance / scale);
     // "Rigtigt" er helt præcist for taet og meget tæt på for kort (7,5 km i Danmark, 150 km i verden)
@@ -322,7 +323,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
     S.lastAtWheel = last;
     S.boost = last;
     S.hits = [];
-    S.wheel = { round: (S.qi + 1) / WHEEL_EVERY, entries };
+    S.wheel = { round: (S.qi + 1) / wheelEvery, entries };
     S.phase = "wheel";
     S.results = null;
   }
@@ -718,7 +719,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
     const q = question();
     if (hasOptions(q)) return q.options[q.correct];
     if (q.type === "tidslinje") return q.items.map((i) => `${i.label} (${i.when})`).join(", ");
-    if (q.type === "taet") return `${q.answer} ${q.unit || ""}`.trim();
+    if (q.type === "taet") return q.unit === "tid" ? minSek(q.answer) : `${q.answer} ${q.unit || ""}`.trim();
     return q.label;
   }
 

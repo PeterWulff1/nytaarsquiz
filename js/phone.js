@@ -893,11 +893,11 @@ function revealScene(v) {
       h("li", { class: placed[place] === item ? "ok" : "" }, h("strong", {}, r.whens?.[item] ?? ""), h("span", {}, q.items[item]),
         svg(`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${placed[place] === item ? "M4 13l5 5L20 6" : "M6 6l12 12M18 6L6 18"}"/></svg>`)))));
   } else {
-    const answer = q.type === "taet" ? num2(r.correct) + unit : q.type === "kort" ? r.label : q.options[r.correct];
+    const answer = q.type === "taet" ? (q.unit === "tid" ? minSek(r.correct) : num2(r.correct) + unit) : q.type === "kort" ? r.label : q.options[r.correct];
     facit.append(h("p", { class: "svag" }, "Det rigtige svar"),
       partial ? h("p", { class: q.type === "kort" && answer.length < 26 ? "skraa sted" : "facit-tal" }, answer) // stedet står med skråskrift som på storskærmen
         : h("p", { class: "facit-svar svar" + r.correct }, symbol(r.correct), h("span", {}, answer)));
-    if (!none && q.type === "taet") facit.append(h("p", {}, mine.distance === 0 ? "Du ramte plet." : `Du svarede ${num2(mine.value)}${unit}.`));
+    if (!none && q.type === "taet") facit.append(h("p", {}, mine.distance === 0 ? "Du ramte plet." : `Du svarede ${q.unit === "tid" ? minSek(mine.value) : num2(mine.value) + unit}.`));
     if (!none && q.type === "kort") facit.append(h("p", {}, `Din nål var ${mine.distance < 10 ? num2(Math.round(mine.distance * 10) / 10) : num(mine.distance)} km væk.`));
     if (!none && !partial && !mine.ok) facit.append(h("p", {}, `Du svarede ${q.options[mine.value]}.`));
   }
@@ -944,6 +944,7 @@ function revealScene(v) {
     },
   };
 }
+const minSek = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
 const num2 = (n) => Number(n).toLocaleString("da-DK", { maximumFractionDigits: 2, useGrouping: Math.abs(n) >= 10000 });
 
 // ----- Straffehjul -----

@@ -241,7 +241,9 @@ export function timelineInput({ items, order, onChange = () => {} }) {
 export function sliderInput({ min, max, step = 1, unit = '', value: start, onChange = () => {} }) {
   const decimals = Math.max(...[min, step].map((n) => (String(n).split('.')[1] || '').length));
   // Tusindtalspunktum først fra 10.000, så årstal ikke bliver til "1.969"
-  const format = (n) => n.toLocaleString('da-DK', {
+  const tid = unit === 'tid'; // sekunder, der vises som 3:44
+  if (tid) unit = 'min:sek';
+  const format = (n) => tid ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : n.toLocaleString('da-DK', {
     minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: Math.abs(n) >= 10000,
   });
   const steps = Math.floor((max - min) / step + 1e-9);

@@ -45,7 +45,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
 {type:'reset'}                             // nyt spil, behold spillere
 ```
 ### Faser
-`lobby` → for hvert spørgsmål: (`bet` kun ved væddemål) → `question` → `reveal` → efter nr. 5, 10, 15, 20, 25: `wheel` → … → `final`.
+`lobby` → for hvert spørgsmål: (`bet` kun ved væddemål) → `question` → `reveal` → efter hvert `WHEEL_EVERY`. spørgsmål (indstillinger.js, nu 3): `wheel` → … → `final`.
 - `next`: lobby→første (mindst 1 spiller); bet/question: luk nu; reveal→videre; wheel: udfør det manglende tilfældigt
   (spin og ofre; decide→tilfældigt valg), og hvis alt er færdigt →næste; final: intet.
 - question/bet lukker selv, når alle forbundne spillere har svaret (en afbrudt mobil får 10 s til at vende tilbage), eller tiden er gået. Uden indsats = mindsteindsats.
@@ -168,3 +168,4 @@ grøn og rød sammen ligner jul. Brug kun farverne i `css/base.css`. Skrift: Bod
 - `js/lyd.js`: alle lyde. Kun storskærmen spiller lyd.
 - Svarkortene: hjerter, spar, ruder, klør i den rækkefølge, `--k0..3`, `--t0..3`, `--s0..3`, `--l0..3`. Indadbuede hjørner og tynd indre streg.
 - Motoren har `{type:'midnat', ms}` i lobbyen (ventespillet "Ram midnat"); `players[].midnat` er bedste forsøg i ms eller null.
+- Spørgsmål: `ogsaa: [{lon, lat}]` på kort = andre rigtige steder. `unit: "tid"` på taet = sekunder, vist som min:sek. `skaerm.html?proeve` bruger prøvespørgsmålene.

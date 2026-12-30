@@ -1,8 +1,9 @@
 // Storskærmen: ejer spillet (motoren), er vært for mobilerne og tegner det, alle ser på projektoren.
 //   Opstart: nederst i filen.   Faserne: objektet FASER (én funktion pr. fase).   Udseende: css/screen.css
 //   Uret: js/ur.js.   Lyde: js/lyd.js.   Champagneglas: js/champagne.js.   Fyrværkeri: js/scene.js
-import { createEngine } from "./engine.js";
-import { QUESTIONS } from "./questions.js";
+import { createEngine, minSek } from "./engine.js";
+import { QUESTIONS as RIGTIGE } from "./questions.js";
+import { PROEVE } from "./proevespoergsmaal.js";
 import { READ_SECONDS } from "./indstillinger.js";
 import { masterChoices, WINNER_LINE } from "./content.js";
 import { hostGame } from "./net.js";
@@ -17,6 +18,7 @@ import { createVaertspanel } from "./vaertspanel.js";
 const $ = (id) => document.getElementById(id);
 const stage = $("stage");
 const params = new URLSearchParams(location.search);
+const QUESTIONS = params.has("proeve") ? PROEVE : RIGTIGE; // skaerm.html?proeve afslører ikke de rigtige spørgsmål
 const demo = params.has("demo");
 const GEM = "quiz-vaert"; // navnet i localStorage: det gemte spil
 const LYD_GEM = "quiz-lyd"; // navnet i localStorage: "fra", hvis lyden er slået fra
@@ -54,7 +56,7 @@ const tilfoej = (...dele) => stage.append(...dele.filter(Boolean));
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const tal = (n) => Math.round(n).toLocaleString("da-DK");
 const plus = (n) => (n < 0 ? "−" + tal(-n) : n > 0 ? "+" + tal(n) : "0");
-const vaerdi = (n, unit) => (unit ? `${n.toLocaleString("da-DK")} ${unit}` : String(n)); // årstal uden punktum
+const vaerdi = (n, unit) => (unit === "tid" ? minSek(n) : unit ? `${n.toLocaleString("da-DK")} ${unit}` : String(n)); // årstal uden punktum
 const km = (n) => (n < 10 ? n.toLocaleString("da-DK", { maximumFractionDigits: 1 }) : tal(n)) + " km";
 const antal = (n, en, flere) => `${n} ${n === 1 ? en : flere}`;
 const spiller = (v, pid) => v.players.find((p) => p.pid === pid);
@@ -287,7 +289,7 @@ const FASER = {
       h("h1", { class: "titel" }, "Nytårsquiz 2026"), boks, qr,
       h("div", { class: "deltag" },
         h("p", {}, "Scan med mobilen, eller gå til"),
-        pas("p", "adresse", adresse, 2.25, 1.5),
+        pas("p", "adresse", adresse.replace("/", "/\u200b"), 2.25, 1.5),
         h("div", { class: "kodelinje" }, h("p", {}, "Kode"), h("p", { class: "kode" }, code))),
       h("div", { class: "lobby-side" }, midnat, master),
       h("div", { class: "klar" }, status, start), liste,
@@ -368,7 +370,7 @@ const FASER = {
       kortene = [...liste.children];
     }
     if (q.type === "taet") {
-      const ende = (klasse, ord, n) => kort("div", `elfenben ende ${klasse}`, h("p", {}, ord), pas("p", "ende-tal", tal(n) === String(n) || q.unit ? n.toLocaleString("da-DK") : String(n), 4, 2.25), q.unit && h("p", {}, q.unit));
+      const ende = (klasse, ord, n) => kort("div", `elfenben ende ${klasse}`, h("p", {}, ord), pas("p", "ende-tal", q.unit === "tid" ? minSek(n) : tal(n) === String(n) || q.unit ? n.toLocaleString("da-DK") : String(n), 4, 2.25), q.unit && h("p", {}, q.unit === "tid" ? "min:sek" : q.unit));
       kortene = [ende("fra", "Mindst", q.min), ende("til", "Højst", q.max)];
       tilfoej(h("div", { class: "maalestok", "aria-hidden": "true" }, streger(60)), ...kortene);
     }

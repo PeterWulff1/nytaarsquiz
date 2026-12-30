@@ -27,7 +27,9 @@ Lokalt kræver det en lille webserver: `python3 -m http.server` i mappen, og så
 
 | Du vil ændre | Fil |
 |---|---|
-| Spørgsmål | `js/questions.js` |
+| De rigtige spørgsmål | `js/questions.js` |
+| Prøvespørgsmål (åbn `skaerm.html?proeve`) | `js/proevespoergsmaal.js` |
+| Hvor tit straffehjulet kommer, læsetid | `js/indstillinger.js` |
 | Hjulenes felter og procenter | `js/hjulfelter.js` |
 | Straffe og tekster på hjulet | `js/content.js` |
 | Regler og point | `js/engine.js` |

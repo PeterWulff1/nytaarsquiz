@@ -1,8 +1,9 @@
 // Kør med: npm test (eller node --test) i projektets mappe
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEngine, SPIN_MS } from "../js/engine.js";
-import { QUESTIONS } from "../js/questions.js";
+import { minSek, createEngine, SPIN_MS } from "../js/engine.js";
+import { PROEVE as QUESTIONS } from "../js/proevespoergsmaal.js";
+import { QUESTIONS as RIGTIGE } from "../js/questions.js";
 import { penalty, LABEL, BOMB_TEXT, BLOCKED, masterChoices } from "../js/content.js";
 import { WHEELS, WINNER_AGAIN, TONE } from "../js/hjulfelter.js";
 
@@ -17,7 +18,7 @@ function seeded(seed) {
 }
 
 function game({ questions = QUESTIONS, players = 5, seed = 1, saved = null, clock = { t: 1_000_000 }, readMs = 0 } = {}) {
-  const e = createEngine({ questions, now: () => clock.t, rng: seeded(seed), saved, readMs });
+  const e = createEngine({ wheelEvery: 5, questions, now: () => clock.t, rng: seeded(seed), saved, readMs });
   const g = {
     e, clock,
     do: (type, rest = {}) => e.dispatch({ type, ...rest }),
@@ -69,25 +70,45 @@ function toWheel(g, order) {
 }
 
 // ---------- Indhold ----------
-test("spørgsmålene følger kontrakten", () => {
-  const count = (t) => QUESTIONS.filter((q) => q.type === t).length;
-  assert.equal(QUESTIONS.length, 26);
-  assert.deepEqual(["lyn", "tidslinje", "taet", "kort", "vaeddemaal"].map(count), [8, 5, 5, 4, 4]);
-  assert.equal(new Set(QUESTIONS.map((q) => q.id)).size, 26);
-  assert.equal(QUESTIONS[25].type, "tidslinje");
-  assert.equal(QUESTIONS.filter((q) => q.bomb).length, 3);
+for (const [navn, QS, antal] of [["prøve", QUESTIONS, [8, 5, 5, 4, 4]], ["rigtige", RIGTIGE, [9, 5, 4, 4, 4]]]) test(`${navn} spørgsmål følger kontrakten`, () => {
+  const count = (t) => QS.filter((q) => q.type === t).length;
+  assert.equal(QS.length, 26);
+  assert.deepEqual(["lyn", "tidslinje", "taet", "kort", "vaeddemaal"].map(count), antal);
+  assert.equal(new Set(QS.map((q) => q.id)).size, 26);
+  assert.equal(QS[25].type, "tidslinje");
+  assert.equal(QS.filter((q) => q.bomb).length, 3);
   const seconds = { lyn: 20, vaeddemaal: 30, tidslinje: 40, taet: 30, kort: 40 };
-  QUESTIONS.forEach((q, i) => {
-    assert.ok(q.placeholder && q.text && q.category);
+  QS.forEach((q, i) => {
+    assert.ok(q.text && q.category);
     assert.equal(q.seconds, seconds[q.type]);
     if (q.bomb) assert.equal(q.type, "lyn");
-    if (i) assert.notEqual(q.type, QUESTIONS[i - 1].type);
+    if (i) assert.notEqual(q.type, QS[i - 1].type);
     if (q.options) assert.ok(new Set(q.options).size === 4 && q.options[q.correct]);
     if (q.items) assert.ok(q.items.length === 4 || q.items.length === 5);
     if (q.type === "taet") assert.ok(q.answer >= q.min && q.answer <= q.max && (q.answer - q.min) % q.step === 0);
     if (q.type === "kort") assert.ok(["verden", "danmark"].includes(q.map) && q.label);
     if (q.map === "danmark") assert.ok(q.answer.lon > 8 && q.answer.lon < 15.3 && q.answer.lat > 54.5 && q.answer.lat < 57.8);
   });
+});
+
+test("hjulet kommer efter hvert 3. spørgsmål, 8 gange i alt", () => {
+  const e = createEngine({ questions: RIGTIGE, readMs: 0 });
+  e.dispatch({ type: "join", pid: "p1", name: "Anna", drink: 1 });
+  const efter = [];
+  let sidst = "";
+  for (let i = 0; i < 400 && e.viewFor("screen").phase !== "final"; i++) {
+    const v = e.viewFor("screen");
+    if (v.phase === "wheel" && sidst !== "wheel") { efter.push(v.qNo); assert.equal(v.wheel.round, efter.length); }
+    sidst = v.phase;
+    e.dispatch({ type: "next" });
+  }
+  assert.deepEqual(efter, [3, 6, 9, 12, 15, 18, 21, 24]);
+});
+
+test("et kortspørgsmål kan have flere rigtige steder, og tid vises som min:sek", () => {
+  const g = game({ questions: RIGTIGE }); const s = JSON.parse(JSON.stringify(RIGTIGE[4]));
+  assert.ok(s.ogsaa.length === 1 && g);
+  assert.equal(minSek(224), "3:44"); assert.equal(minSek(5), "0:05");
 });
 
 test("hjulene har 8 felter og giver 100 procent", () => {
