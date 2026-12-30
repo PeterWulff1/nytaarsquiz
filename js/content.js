@@ -7,13 +7,13 @@ const pick = (list, rng) => list[Math.floor(rng() * list.length) % list.length];
 const TASKS = [
   "Dans i 10 sekunder",
   "Syng omkvædet af en sang, de andre vælger",
-  "Afslør dit dårligste nytårsforsæt",
+  "Hold en nytårstale som statsministeren i 30 sekunder",
   "Tal kun på rim indtil næste spørgsmål",
   "Vis dit bedste dansetrin, som alle andre skal efterligne",
-  "Giv et kompliment til hver af de andre",
-  "Fyld chips eller snacks op til alle",
+  "Genskab droppet i Opus kun med munden",
+  "Sælg din ene sko til sidemanden på 20 sekunder",
   "Fortæl om dit pinligste øjeblik i år",
-  "Tag et gruppebillede af alle i rummet",
+  "Spil butleren fra 90-års fødselsdagen, og server næste runde",
 ];
 
 // Hvad straffen er på hvert niveau
