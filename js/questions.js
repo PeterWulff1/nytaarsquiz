@@ -25,7 +25,7 @@ export const QUESTIONS = [
     options: ["Venus", "Merkur", "Mars", "Jorden"], correct: 1 },
   { ...P, id: "p05", type: "kort", category: "Verden", seconds: 40, map: "verden",
     text: "Hvor ligger det berømte operahus i Sydney?",
-    answer: { lon: 151.215, lat: -33.857 }, label: "Sydney, Australien" },
+    answer: { lon: 151.215, lat: -33.857 }, label: "Sydney, Australien", skjul: ["Sydney"] },
 
   // ---------- 6-10 ----------
   { ...P, id: "p06", type: "vaeddemaal", category: "Dyr", seconds: 30,
@@ -45,7 +45,7 @@ export const QUESTIONS = [
     ] },
   { ...P, id: "p09", type: "kort", category: "Danmark", seconds: 40, map: "danmark",
     text: "Hvor ligger Skagen?",
-    answer: { lon: 10.584, lat: 57.721 }, label: "Skagen" },
+    answer: { lon: 10.584, lat: 57.721 }, label: "Skagen", skjul: ["Skagen"] },
   { ...P, id: "p10", type: "lyn", category: "Kemi", seconds: 20, bomb: true,
     text: "Hvilket grundstof har symbolet Au?",
     options: ["Guld", "Sølv", "Aluminium", "Kobber"], correct: 0 },
@@ -110,7 +110,7 @@ export const QUESTIONS = [
     options: ["Strontium", "Natrium", "Calcium", "Barium"], correct: 3 },
   { ...P, id: "p25", type: "kort", category: "Danmark", seconds: 40, map: "danmark",
     text: "Hvor ligger Ribe, Danmarks ældste by?",
-    answer: { lon: 8.762, lat: 55.328 }, label: "Ribe" },
+    answer: { lon: 8.762, lat: 55.328 }, label: "Ribe", skjul: ["Ribe"] },
 
   // ---------- 26: finalen ----------
   { ...P, id: "p26", type: "tidslinje", category: "Nytår i verden", seconds: 40,

@@ -1,6 +1,6 @@
 // Svarfelter til mobilen: tidslinje (sortér) og skyder (gæt et tal).
 //
-//   timelineInput({items, onChange})                       → { el, value(), lock() }
+//   timelineInput({items, order, onChange})                  → { el, value(), lock() }
 //   sliderInput({min, max, step, unit, value, onChange})   → { el, value(), lock() }
 
 function h(tag, className, text) {
@@ -28,7 +28,8 @@ const HOLD_MS = 180;     // så længe skal fingeren hvile på teksten, før ræ
 const EDGE = 70;         // px fra skærmkanten, hvor siden begynder at rulle under et træk
 
 // items: ['tekst', ...] i den viste rækkefølge. value() = liste af vist-index i spillerens rækkefølge.
-export function timelineInput({ items, onChange = () => {} }) {
+// order: (valgfrit) en rækkefølge, som spilleren allerede har lavet, i samme form som value().
+export function timelineInput({ items, order, onChange = () => {} }) {
   const el = h('div', 'k-timeline');
   const list = h('ol', 'k-tl-list');
   const status = h('p', 'k-sr');
@@ -66,6 +67,7 @@ export function timelineInput({ items, onChange = () => {} }) {
     row.addEventListener('pointerdown', (event) => press(event, item));
     return item;
   });
+  if (order?.length === rows.length) rows = order.map((index) => rows[index]);
   list.append(...rows.map((r) => r.row));
   renumber();
 
@@ -297,6 +299,7 @@ export function sliderInput({ min, max, step = 1, unit = '', value: start, onCha
     let count = 0;
     const stop = () => { clearTimeout(timer); timer = 0; };
     const again = () => {
+      if (button.closest('[inert]')) return stop(); // låst, mens fingeren var nede (fx pause)
       count += 1;
       const jump = count > 45 ? Math.max(25, Math.round(steps / 100)) : count > 20 ? 5 : 1;
       set(current + sign * jump);

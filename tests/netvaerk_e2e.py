@@ -56,7 +56,7 @@ try:
                 if q.locator('.ofre button').count():q.locator('.ofre button').first.click(timeout=1500)
         if len(log)>14 and not dead:   # genindlæs mobil og storskærm midt i spillet
             dead=True;ph[1].reload();s.reload();time.sleep(1)
-            s.get_by_role('button',name='Fortsæt spillet').click();time.sleep(16)
+            time.sleep(6);s.keyboard.press('Space');time.sleep(2)
             s.screenshot(path='efter.png');print('genforbundet:',s.locator('body').inner_text()[:150])
         m.locator('footer .knap').last.click(timeout=3000);time.sleep(.6)
     s.screenshot(path='final.png');ph[0].screenshot(path='final-mobil.png');m.screenshot(path='master.png')

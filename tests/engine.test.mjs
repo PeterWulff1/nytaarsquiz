@@ -16,8 +16,8 @@ function seeded(seed) {
   };
 }
 
-function game({ questions = QUESTIONS, players = 5, seed = 1, saved = null, clock = { t: 1_000_000 } } = {}) {
-  const e = createEngine({ questions, now: () => clock.t, rng: seeded(seed), saved });
+function game({ questions = QUESTIONS, players = 5, seed = 1, saved = null, clock = { t: 1_000_000 }, readMs = 0 } = {}) {
+  const e = createEngine({ questions, now: () => clock.t, rng: seeded(seed), saved, readMs });
   const g = {
     e, clock,
     do: (type, rest = {}) => e.dispatch({ type, ...rest }),
@@ -645,7 +645,7 @@ test("bomben rammer aldrig med et handicap, der ikke kan bruges", () => {
 test("facit findes ikke i phone- og screen-view før reveal", () => {
   const g = game({ seed: 3 });
   g.next();
-  const allowed = ["q", "type", "category", "text", "options", "items", "min", "max", "step", "unit", "map"];
+  const allowed = ["q", "type", "category", "text", "options", "items", "min", "max", "step", "unit", "map", "skjul"];
   while (g.screen().phase !== "final") {
     const { phase, qNo } = g.screen();
     if (phase === "bet" || phase === "question") {
@@ -765,7 +765,7 @@ test("pause bevarer den resterende tid, også for tidsbonus", () => {
   g.next();
   assert.equal(g.res("p1").points, 950);
   assert.equal(g.res("p2").points, 900);
-  assert.equal(g.do("pause"), false);
+  assert.equal(g.do("pause"), true);
 });
 
 test("next under pause lukker spørgsmålet, og pausen er væk", () => {
@@ -811,14 +811,14 @@ test("er alle afbrudt, venter spørgsmålet på uret", () => {
   assert.equal(g.screen().phase, "reveal");
 });
 
-test("højst 8 spillere, unikke farver, og en ny kan komme med midt i", () => {
-  const g = game({ players: 9 });
-  assert.equal(g.screen().players.length, 8);
+test("højst 16 spillere, unikke farver, og en ny kan komme med midt i", () => {
+  const g = game({ players: 17 });
+  assert.equal(g.screen().players.length, 16);
   g.do("kick", { pid: "p3" });
   g.next();
   assert.ok(g.do("join", { pid: "ny", name: "Ny", drink: 2 }));
   assert.equal(g.p("ny").color, 2);
-  assert.equal(new Set(g.screen().players.map((p) => p.color)).size, 8);
+  assert.equal(new Set(g.screen().players.map((p) => p.color)).size, 16);
   assert.equal(g.answer("ny"), true);
 });
 
@@ -898,4 +898,101 @@ test("genskab under pause, og ødelagt gem starter forfra", () => {
   }
   // Et gem fra andre spørgsmål bruges ikke
   assert.equal(game({ saved: g.e.serialize() }).screen().phase, "lobby");
+});
+
+// ---------- Læsetid, redning og korte udfald ----------
+const reading = (questions, players = 3) => game({ questions, players, readMs: 4000 });
+
+test("læsetid: ingen kan svare, før der åbnes, og svartiden er fuld bagefter", () => {
+  const g = reading([lyn("a"), lyn("b")]);
+  g.next();
+  const v = g.screen();
+  assert.equal(v.opensAt, g.clock.t + 4000);
+  assert.equal(v.endsAt - v.opensAt, v.duration);
+  g.wait(3900);
+  assert.equal(g.answer("p1"), false);
+  assert.equal(g.wait(100), true, "skærmene får besked, når der åbnes");
+  assert.equal(g.screen().opensAt, null);
+  assert.equal(g.answer("p1"), true);
+  g.answer("p2"); g.answer("p3");
+  assert.equal(g.screen().phase, "reveal");
+  assert.equal(g.res("p1").points, 1000);
+});
+
+test("læsetid: pause fryser den, og næste åbner med det samme", () => {
+  const g = reading([lyn("a"), lyn("b")]);
+  g.next(); g.wait(1000);
+  g.do("pause"); g.wait(60000);
+  assert.equal(g.screen().opensAt - g.clock.t, 3000);
+  assert.equal(g.answer("p1"), false);
+  g.do("resume"); g.wait(2900);
+  assert.equal(g.answer("p1"), false);
+  assert.equal(g.next(), true);
+  assert.equal(g.screen().phase, "question");
+  assert.equal(g.screen().opensAt, null);
+  assert.equal(g.answer("p1"), true);
+});
+
+test("læsetid overlever, at storskærmen genindlæses", () => {
+  const g = reading([lyn("a"), lyn("b")]);
+  g.next(); g.wait(1000);
+  const h = game({ questions: [lyn("a"), lyn("b")], saved: g.e.serialize(), clock: { t: g.clock.t + 30000 }, readMs: 4000 });
+  assert.equal(h.screen().paused, true);
+  assert.equal(h.screen().opensAt - h.clock.t, 3000);
+  h.do("connected", { pid: "p1", connected: true });
+  assert.equal(h.answer("p1"), false);
+});
+
+test("spring over: ingen point, og spillet går videre fra alle faser", () => {
+  const g = game();
+  assert.equal(g.do("skip"), false);
+  g.next();
+  let guard = 0;
+  while (g.screen().phase !== "final" && guard++ < 200) assert.equal(g.do("skip"), true);
+  assert.equal(g.screen().phase, "final");
+  assert.ok(g.screen().players.every((p) => p.total === 0));
+  assert.equal(g.do("skip"), false);
+});
+
+test("spring over midt i en pause sætter spillet i gang igen", () => {
+  const g = one(lyn("a"));
+  g.next(); g.do("pause"); g.do("skip");
+  assert.equal(g.screen().paused, false);
+});
+
+test("korte udfald vises ikke, lange gør", () => {
+  const g = game();
+  g.do("connected", { pid: "p1", connected: false });
+  g.wait(5000);
+  assert.equal(g.p("p1").away, false);
+  g.do("connected", { pid: "p1", connected: true });
+  g.wait(9000);
+  assert.equal(g.p("p1").away, false);
+  g.do("connected", { pid: "p1", connected: false });
+  assert.equal(g.wait(8000), true);
+  assert.equal(g.p("p1").away, true);
+  g.do("connected", { pid: "p1", connected: true });
+  assert.equal(g.p("p1").away, false);
+});
+
+test("et tryk på næste tæller ikke, hvis spillet selv er nået videre", () => {
+  const g = one(lyn("a"), 3);
+  g.next();
+  const { step } = g.master().master;
+  for (const p of ["p1", "p2", "p3"]) g.answer(p);
+  assert.equal(g.screen().phase, "reveal");
+  assert.equal(g.do("next", { step }), false);
+  assert.equal(g.do("next", { step: g.master().master.step }), true);
+});
+
+test("ram midnat: bedste forsøg gemmes, kun i lobbyen, og giver ingen point", () => {
+  const g = game();
+  assert.equal(g.do("midnat", { pid: "p1", ms: -240 }), true);
+  assert.equal(g.do("midnat", { pid: "p1", ms: 300 }), false);
+  assert.equal(g.do("midnat", { pid: "p1", ms: 35 }), true);
+  assert.equal(g.do("midnat", { pid: "p1", ms: "x" }), false);
+  assert.equal(g.p("p1").midnat, 35);
+  g.next();
+  assert.equal(g.do("midnat", { pid: "p1", ms: 1 }), false);
+  assert.equal(g.p("p1").total, 0);
 });

@@ -2,43 +2,52 @@
 
 .k-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .k-icon { display: grid; place-items: center; }
-.k-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.k-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: square; stroke-linejoin: miter; }
 
 .k-round {
-  flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%;
-  display: grid; place-items: center; background: var(--gul); color: var(--moerk);
+  flex: none; width: 52px; height: 52px; padding: 0; border: 1.5px solid var(--guld); border-radius: 50%;
+  display: grid; place-items: center; background: var(--by); color: var(--gul);
   touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: transform .12s;
 }
-.k-round:active { transform: scale(.94); }
+.k-round:active { transform: scale(.92); background: var(--himmel); }
 .k-round:disabled { opacity: .45; cursor: default; }
 
-/* ---------- Hjul ---------- */
+/* ---------- Hjul: en roulette ---------- */
 /* --k-size sættes af createWheel. Pilen rager lidt op over skiven, og den plads er regnet med i højden. */
 .k-wheel { position: relative; width: var(--k-size); height: calc(var(--k-size) * 1.06); padding-top: calc(var(--k-size) * .06); }
 .k-wheel-disc { width: var(--k-size); height: var(--k-size); border-radius: 50%; will-change: transform; }
 .k-wheel-svg { display: block; }
-.k-wheel-rim { fill: var(--lys); }
-.k-wheel-hub { fill: var(--moerk); }
-.k-slice { stroke: var(--nat); stroke-width: 3; }
+.k-wheel-rim { fill: var(--glas); stroke: var(--guld); stroke-width: 5; }
+.k-wheel-ring { fill: none; stroke: var(--guld); stroke-width: 3; }
+.k-wheel-stud { fill: var(--gul); }
+.k-wheel-ray { fill: var(--gul); }
+.k-wheel-ray-2 { fill: var(--guld); }
+.k-wheel-hub { fill: var(--nat); stroke: var(--gul); stroke-width: 2; }
+.k-slice { stroke: var(--guld); stroke-width: 1.5; }
 .k-slice-good { fill: var(--mint); }
 .k-slice-neutral { fill: var(--gul); }
-.k-slice-bad { fill: var(--koral); }
+.k-slice-bad { fill: var(--k2); }
 /* De særlige felter har deres egne farver */
-.k-kind-shot { fill: #e8574a; }
-.k-kind-bong { fill: var(--lys); }
-.k-kind-skaal { fill: #f3a6e0; }
-.k-slice-icon { fill: var(--moerk); }
-.k-slice-text { fill: var(--moerk); font-family: Outfit, system-ui, sans-serif; font-weight: 700; }
-.k-wheel-pointer { position: absolute; top: 0; left: 50%; width: 13%; transform: translateX(-50%); overflow: visible; }
-.k-wheel-pointer path { fill: var(--gul); stroke: var(--nat); stroke-width: 4; stroke-linejoin: round; }
+.k-kind-shot { fill: var(--rod); }
+.k-kind-bong { fill: var(--glas); }
+.k-kind-skaal { fill: var(--lys); }
+.k-slice-icon, .k-slice-text { fill: var(--moerk); }
+.k-slice-text { font-family: Bodoni, Didot, Georgia, serif; font-weight: 700; }
+.k-slice-bad + .k-slice-icon, .k-slice-bad + .k-slice-text { fill: var(--lys); }
+.k-wheel g[data-index] { transition: opacity .4s; }
+.k-landed g[data-index]:not(.k-hit) { opacity: .5; }
+.k-wheel-pointer { position: absolute; z-index: 1; top: 0; left: 50%; width: 11%; transform: translateX(-50%); transform-origin: 50% 24%; overflow: visible; }
+.k-wheel-pointer path { fill: var(--gul); stroke: var(--nat); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+.k-wheel-pointer-dot { fill: var(--nat); }
 
 /* ---------- Tidslinje ---------- */
 .k-timeline { width: 100%; text-align: left; }
-.k-tl-end { margin: 0 0 0 4px; font-size: 16px; font-weight: 700; color: var(--mint); }
+.k-tl-end { margin: 0 0 0 2px; font-size: 17px; font-weight: 600; color: var(--gul); }
 .k-tl-list { position: relative; margin: 6px 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .k-tl-row {
   position: relative; display: flex; align-items: stretch; min-height: 60px; overflow: hidden;
-  border-radius: 14px; background: var(--lys); color: var(--moerk); cursor: grab;
+  border-radius: 3px; background: var(--lys); color: var(--moerk); cursor: grab;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 /* Håndtaget ejer fingeren helt, så siden ikke ruller, når man trækker i det */
@@ -48,51 +57,60 @@
   touch-action: none; cursor: inherit;
 }
 .k-tl-grip .k-icon svg { width: 20px; height: 18px; }
-.k-tl-number { font-size: 20px; line-height: 1; font-weight: 800; }
-.k-tl-label { flex: 1; min-width: 0; align-self: center; padding: 8px 4px 8px 12px; font-size: 17px; line-height: 1.2; font-weight: 700; overflow-wrap: break-word; hyphens: auto; hyphenate-limit-chars: 14 5 5; -webkit-hyphenate-limit-before: 5; -webkit-hyphenate-limit-after: 5; }
+.k-tl-number { font-size: 22px; line-height: 1; font-weight: 700; }
+.k-tl-label { flex: 1; min-width: 0; align-self: center; padding: 8px 4px 8px 12px; font-size: 17.5px; line-height: 1.2; font-weight: 700; overflow-wrap: break-word; hyphens: auto; hyphenate-limit-chars: 14 5 5; -webkit-hyphenate-limit-before: 5; -webkit-hyphenate-limit-after: 5; }
 .k-tl-move { flex: none; width: 48px; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; touch-action: manipulation; }
 .k-tl-move + .k-tl-move { margin-left: -6px; }
 .k-tl-move[aria-disabled=true] { opacity: .25; cursor: default; }
-.k-tl-move:active:not([aria-disabled=true]) { background: rgb(16 33 42 / .12); }
-.k-tl-row :focus-visible { outline: 3px solid var(--moerk); outline-offset: -4px; border-radius: 12px; }
+.k-tl-move:active:not([aria-disabled=true]) { background: rgb(20 32 28 / .14); }
+.k-tl-row :focus-visible { outline: 3px solid var(--moerk); outline-offset: -4px; }
 .k-sorting .k-tl-row { transition: transform .16s ease-out; }
-.k-tl-row.k-dragging { z-index: 2; cursor: grabbing; transition: none; box-shadow: 0 0 0 3px var(--koral), 0 12px 24px rgb(0 0 0 / .45); }
-.k-timeline.k-locked .k-tl-row { cursor: default; opacity: .8; }
+.k-tl-row.k-dragging { z-index: 2; cursor: grabbing; transition: none; box-shadow: 0 0 0 3px var(--guld), 0 12px 24px rgb(0 0 0 / .45); }
+.k-timeline.k-locked .k-tl-row { cursor: default; }
 .k-timeline.k-locked .k-tl-move { display: none; }
 
 /* ---------- Skyder ---------- */
 .k-slider { width: 100%; text-align: center; }
 .k-sl-value { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 10px; }
-.k-sl-number { font-size: 64px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
-.k-sl-unit { font-size: 24px; font-weight: 700; }
+.k-sl-number { font-size: 68px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.k-sl-unit { font-size: 25px; font-weight: 600; color: var(--gul); }
 .k-sl-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
-.k-sl-ends { display: flex; justify-content: space-between; margin: 2px 66px 0; font-size: 16px; }
+.k-sl-ends { display: flex; justify-content: space-between; margin: 2px 66px 0; font-size: 17px; }
 .k-sl-range { flex: 1; min-width: 0; height: 52px; margin: 0; background: none; appearance: none; -webkit-appearance: none; touch-action: pan-y; cursor: pointer; }
-.k-sl-range::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: linear-gradient(to right, var(--mint) var(--k-fill), var(--himmel) var(--k-fill)); }
-.k-sl-range::-moz-range-track { height: 14px; border-radius: 7px; background: var(--himmel); }
-.k-sl-range::-moz-range-progress { height: 14px; border-radius: 7px; background: var(--mint); }
-.k-sl-range::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 36px; margin-top: -11px; border: 0; border-radius: 50%; background: var(--lys); box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
-.k-sl-range::-moz-range-thumb { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--lys); box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
-.k-slider.k-locked .k-sl-row { opacity: .6; }
+.k-sl-range::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--gul) var(--k-fill), var(--himmel) var(--k-fill)); }
+.k-sl-range::-moz-range-track { height: 8px; border-radius: 4px; background: var(--himmel); }
+.k-sl-range::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--gul); }
+.k-sl-range::-webkit-slider-thumb { -webkit-appearance: none; width: 38px; height: 38px; margin-top: -15px; border: 4px solid var(--guld); border-radius: 50%; background: var(--lys); }
+.k-sl-range::-moz-range-thumb { box-sizing: border-box; width: 38px; height: 38px; border: 4px solid var(--guld); border-radius: 50%; background: var(--lys); }
+.k-slider.k-locked .k-sl-row { opacity: .5; }
 
-/* ---------- Kort ---------- */
+/* ---------- Kort: midnatsblåt hav og land i champagne ---------- */
 .k-map { width: 100%; display: flex; flex-direction: column; }
-.k-map-frame { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; border-radius: 16px; background: #123c4a; }
+.k-map-frame { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; border-radius: 3px; background: var(--k2); }
+.k-map-frame::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--guld); border-radius: inherit; pointer-events: none; }
 .k-map-pick .k-map-frame { aspect-ratio: 5 / 4; }
 .k-map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* Uden zoom kan én finger rulle siden; zoomet ind flytter den kortet */
-.k-map-pick .k-map-svg { touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-.k-map-pick.k-zoomed .k-map-svg { touch-action: none; }
+/* Fingre på kortet og knapperne under det styrer altid kortet, aldrig siden */
+.k-map-pick, .k-map-pick * { touch-action: none; }
+/* Sættes på <html> af map.js, mens kortet er fremme: siden kan rulles, men ikke zoomes */
+html.k-map-open { touch-action: pan-x pan-y; }
+.k-map-pick .k-map-svg { cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .k-map-svg:focus:not(:focus-visible) { outline: none; }
-.k-map-svg:focus-visible { outline-offset: -4px; border-radius: 16px; }
-.k-land { fill: #5fa595; stroke: #5fa595; stroke-width: calc(.6px * var(--k-px)); stroke-linejoin: round; }
-.k-land-far { fill: #2c6266; stroke: #2c6266; }
-.k-border { fill: none; stroke: #123c4a; stroke-width: calc(.8px * var(--k-px)); stroke-linejoin: round; }
+.k-map-svg:focus-visible { outline-offset: -4px; }
+.k-land { fill: var(--gul); stroke: var(--gul); stroke-width: calc(.6px * var(--k-px)); stroke-linejoin: round; }
+.k-land-far { fill: #34466b; stroke: #34466b; }
+.k-border { fill: none; stroke: #7d6a45; stroke-width: calc(.8px * var(--k-px)); stroke-linejoin: round; }
 .k-map-bar { flex: none; display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .k-map-hint { flex: 1; margin: 0; font-size: 16px; line-height: 1.25; text-align: left; }
-.k-pin-drop { stroke: var(--moerk); stroke-width: 2; stroke-linejoin: round; }
+/* Lys kant uden om den mørke, så alle 16 farver står tydeligt på både land og hav */
+.k-pin-drop { stroke: var(--moerk); stroke-width: 2.4; stroke-linejoin: round; }
 .k-pin-dot { fill: var(--moerk); }
-.k-pin-label { fill: var(--lys); font-weight: 700; paint-order: stroke; stroke: var(--nat); stroke-width: .28em; stroke-linejoin: round; }
-.k-pin-label-big { fill: var(--gul); font-weight: 800; }
+.k-pin-label { fill: var(--moerk); font-weight: 700; paint-order: stroke; stroke: var(--lys); stroke-width: .42em; stroke-linejoin: round; }
+.k-pin-label-big { fill: var(--lys); stroke: var(--rod); font-weight: 800; }
 .k-pin-leader { stroke: var(--lys); stroke-width: 2; }
+/* Stednavne: svagere end nålene. Lande og landsdele er fede og spærrede, byer er tynde med en prik */
+.k-name text { fill: var(--lys); font-weight: 700; letter-spacing: .04em; paint-order: stroke; stroke: var(--k2); stroke-width: .26em; stroke-linejoin: round; }
+.k-name-byer text { font-weight: 600; letter-spacing: 0; }
+.k-name-have text { fill: #b9c6e2; font-weight: 500; }
+.k-name-dot { fill: var(--lys); stroke: var(--k2); stroke-width: 1.5; }
 .k-map svg text, .k-map svg g { pointer-events: none; }

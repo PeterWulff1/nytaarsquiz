@@ -1,152 +1,126 @@
-// Baggrunden på storskærmen: nattehimmel, skyline, Rådhusuret og fyrværkeri.
-// Alt måles i "enheder", hvor skærmen er 1280 x 720 (1 enhed = 1/16 rem), med nederste højre hjørne som fast punkt.
+// Baggrunden på storskærmen: fyrværkeri tegnet som graverede guldstreger på den flaskegrønne nat.
+// Alt måles i "enheder", hvor scenen er 1280 x 720 (1 enhed = 1/16 rem) og ligger midt på skærmen.
+//
+//   const scene = createScene(root)
+//   scene.vis([{ x, y, r, n, styrke, fast, bag }], { tempo })
+//        Hver plads har sit eget fyrværkeri, der vokser ud, står lidt og falmer. Pladserne vælges, så de aldrig
+//        rører tekst. n = antal streger. styrke = 0..1. fast = falmer ikke igen. tempo = "rolig" eller "fest".
+//   scene.salut()  sender alle pladser op på ny lige nu
 
-const FARVER = ["#ff7d6b", "#8fe3c8", "#ffe08a", "#fdf6e6"];
-
-const TEGNING = `
-<svg class="skyline" viewBox="0 0 1280 720">
-  <path fill="#0a2029" d="M-1600 720V600H-1500V570H-1410V620H-1300V590H-1210L-1180 555L-1150 590V615H-1010V575H-920V620H-800V595H-700V560H-620V615H-500V585H-410L-380 550L-350 585V620H-240V600H-130V575H-60V610H70V580H130V620H190V560L215 535L240 560V610H330V585H410V625H500V590H560L590 555L620 590V620H700V600H790V570H850V615H930V600H1140V570H1200V610H1280V585H1400V720Z"/>
-</svg>
-<svg class="taarn" viewBox="0 0 1280 720">
-  <path d="M940 720V470H1130V720Z" fill="#7d3b33"/>
-  <path d="M985 470V190H1085V470Z" fill="#8f463b"/><path d="M1060 470V190H1085V470Z" fill="#6d3029"/>
-  <path d="M975 190L1035 60L1095 190Z" fill="#3f7f74"/><path d="M1035 60L1095 190H1055Z" fill="#2f6259"/>
-  <path d="M1035 60V24" stroke="#ffe08a" stroke-width="4"/><circle cx="1035" cy="24" r="6" fill="#ffe08a"/>
-  <path d="M1005 360H1020V400H1005ZM1050 360H1065V400H1050ZM965 500H985V540H965ZM1085 500H1105V540H1085Z" fill="#ffe08a"/>
-  <circle cx="1035" cy="262" r="66" fill="#2b1512"/>
-  <circle class="ur-ring" cx="1035" cy="262" r="60.5" pathLength="100" fill="none" stroke="#ffe08a" stroke-width="7"
-    stroke-dasharray="100" transform="rotate(-90 1035 262)"/>
-  <circle cx="1035" cy="262" r="55" fill="#fdf6e6"/>
-  <path d="M1035 213V221M1035 303V311M986 262H994M1076 262H1084" stroke="#2b1512" stroke-width="4"/>
-  <g class="viser lille"><path d="M1035 262V234" stroke="#2b1512" stroke-width="7" stroke-linecap="round"/></g>
-  <g class="viser stor"><path d="M1035 262V219" stroke="#2b1512" stroke-width="5" stroke-linecap="round"/></g>
-  <circle cx="1035" cy="262" r="6" fill="#ff7d6b"/>
-</svg>`;
+const GULD = "#c9a45c";
+const CHAMPAGNE = "#e2c78e";
+const TEMPO = {
+  rolig: { voks: 2200, staa: [7000, 12000], falm: 2600, pause: [900, 3000] },
+  fest: { voks: 1100, staa: [900, 2200], falm: 1500, pause: [200, 900] },
+};
+const mellem = (a, b) => a + Math.random() * (b - a);
 
 export function createScene(root) {
-  root.innerHTML = `<canvas></canvas>${TEGNING}`;
-  const canvas = root.querySelector("canvas");
+  const canvas = document.createElement("canvas");
+  root.replaceChildren(canvas);
   const g = canvas.getContext("2d");
-  const ring = root.querySelector(".ur-ring");
-  const lille = root.querySelector(".lille");
-  const stor = root.querySelector(".stor");
   const rolig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let tempo = TEMPO.rolig;
+  let skud = []; // ét pr. plads
+  let billede = 0; // requestAnimationFrame
+  let enhed = 1, ox = 0, oy = 0;
 
-  // ---------- Uret ----------
-  // rest: hvor stor en del af tiden der er tilbage (1 = lige startet, 0 = klokken er tolv)
-  function setClock(rest) {
-    const r = Math.max(0, Math.min(1, rest ?? 0));
-    stor.style.transform = `rotate(${-360 * r}deg)`;
-    lille.style.transform = `rotate(${-30 * r}deg)`;
-    ring.style.strokeDashoffset = 100 - 100 * r;
-    ring.style.opacity = r > 0 ? 1 : 0;
-    ring.style.stroke = r < 0.25 ? "#ff9484" : "#ffe08a";
+  function nyt(plads, start) {
+    const n = plads.n ?? 24;
+    const drej = plads.fast ? 0 : mellem(0, Math.PI / n);
+    return {
+      plads, start, n,
+      staa: mellem(...tempo.staa), pause: mellem(...tempo.pause), voks: plads.voks ?? tempo.voks,
+      // Hver anden streg er kort, og ingen er helt ens, som tegnet i hånden
+      straaler: Array.from({ length: n }, (_, i) => {
+        const a = (2 * Math.PI * i) / n + drej;
+        return { c: Math.cos(a), s: Math.sin(a), l: (i % 2 ? 0.72 : 1) * mellem(0.94, 1), stor: i % 2 === 0 };
+      }),
+    };
   }
 
-  // ---------- Fyrværkeri ----------
-  // styrke: rolig (få, kun ved tårnet), staerk (flere ved tårnet), finale (hele himlen)
-  const STYRKER = {
-    rolig: { hvert: 2600, felter: [[900, 965, 90, 330], [1130, 1245, 90, 380]], str: [0.5, 1] },
-    staerk: { hvert: 650, felter: [[905, 975, 70, 400], [1110, 1245, 90, 420]], str: [0.6, 1.25] },
-    finale: { hvert: 380, felter: [[60, 1240, 50, 330]], str: [0.6, 1.5] },
-    ingen: { hvert: Infinity, felter: [], str: [1, 1] },
-  };
-  let styrke = STYRKER.rolig;
-  let skud = [];
-  let naeste = 0;
-  let sidst = 0;
-  let enhed = 1;
-
-  const mellem = (a, b) => a + Math.random() * (b - a);
-
-  function skyd() {
-    const f = styrke.felter[Math.floor(Math.random() * styrke.felter.length)];
-    if (!f || skud.length > 14) return;
-    skud.push({
-      x: mellem(f[0], f[1]), y: mellem(f[2], f[3]), str: mellem(...styrke.str),
-      farve: FARVER[Math.floor(Math.random() * FARVER.length)],
-      drej: mellem(0, 0.8), start: performance.now(), liv: mellem(1500, 2300),
-    });
-  }
-
-  function resize() {
-    enhed = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
-    canvas.width = innerWidth;
-    canvas.height = innerHeight;
-    if (rolig) stille();
-  }
-
-  // Ét skud i designets stil: 8 streger og 16 prikkede stråler, der vokser ud og falmer
-  function tegn(s, t) {
-    const ud = 1 - Math.pow(1 - t, 3);
-    const inde = ud * 88 * Math.max(0.25, t);
-    const yde = 22 + ud * 66;
-    g.save();
-    g.translate(innerWidth - (1280 - s.x) * enhed, innerHeight - (720 - s.y - t * t * 14) * enhed);
-    g.rotate(s.drej);
-    g.scale(s.str * enhed, s.str * enhed);
-    g.globalAlpha = Math.min(1, (1 - t) * 1.8);
-    g.strokeStyle = s.farve;
-    g.lineCap = "round";
-    g.lineWidth = 4;
-    g.setLineDash([]);
+  // u: hvor langt stregerne er nået ud (0..1). a: hvor tydeligt det er (0..1)
+  function tegnSkud({ plads: p, straaler }, u, a) {
+    const inde = p.r * (p.inde ?? 0.18);
+    const fald = p.r * (p.fald ?? 0.16) * u * u;
+    const w = p.r > 130 ? 2.4 : p.r > 60 ? 2 : 1.7;
+    g.lineWidth = w;
+    g.globalAlpha = a * (p.styrke ?? 0.75);
+    g.strokeStyle = GULD;
     g.beginPath();
-    for (let i = 0; i < 8; i++) straale((i * Math.PI) / 4, inde, yde);
-    g.stroke();
-    g.lineWidth = 3;
-    g.setLineDash([2, 12]);
-    g.beginPath();
-    for (let i = 0; i < 16; i++) straale(((i + 0.5) * Math.PI) / 8, inde, yde + 7);
-    g.stroke();
-    g.restore();
-  }
-  function straale(v, a, b) {
-    g.moveTo(Math.cos(v) * a, Math.sin(v) * a);
-    g.lineTo(Math.cos(v) * b, Math.sin(v) * b);
-  }
-
-  // Uden bevægelse: tre stille skud som i designet
-  function stille() {
-    g.clearRect(0, 0, canvas.width, canvas.height);
-    if (styrke === STYRKER.ingen) return;
-    [[930, 130, 0.8, 0], [1195, 190, 1.1, 1], [925, 330, 0.5, 2]].forEach(([x, y, str, f]) =>
-      tegn({ x, y, str, farve: FARVER[f], drej: 0 }, 0.38));
-  }
-
-  // Cirka 30 billeder i sekundet er rigeligt og skåner pc'en
-  function loop(nu) {
-    requestAnimationFrame(loop);
-    if (nu - sidst < 30) return;
-    sidst = nu;
-    if (nu > naeste) {
-      skyd();
-      naeste = nu + styrke.hvert * mellem(0.6, 1.4);
+    for (const { c, s, l } of straaler) {
+      const L = inde + (p.r * l - inde) * u;
+      g.moveTo(p.x + c * inde, p.y + s * inde);
+      g.quadraticCurveTo(p.x + c * L * 0.62, p.y + s * L * 0.62, p.x + c * L, p.y + s * L + fald);
     }
-    if (!skud.length) return;
-    g.clearRect(0, 0, canvas.width, canvas.height);
-    skud = skud.filter((s) => nu - s.start < s.liv);
-    for (const s of skud) tegn(s, Math.max(0, (nu - s.start) / s.liv));
+    g.stroke();
+    g.globalAlpha = Math.min(1, a * (p.styrke ?? 0.75) * 1.3);
+    g.fillStyle = CHAMPAGNE;
+    g.beginPath();
+    for (const { c, s, l, stor } of straaler) {
+      const L = inde + (p.r * l - inde) * u;
+      const x = p.x + c * L, y = p.y + s * L + fald, r = w * (stor ? 2.1 : 1.4);
+      g.moveTo(x + r, y);
+      g.arc(x, y, r, 0, 7);
+    }
+    g.fill();
   }
 
-  addEventListener("resize", resize);
-  resize();
-  setClock(0);
-  if (!rolig) requestAnimationFrame(loop);
+  let ventetid = 0; // setTimeout, når intet bevæger sig
+  function tegn() {
+    billede = 0;
+    clearTimeout(ventetid);
+    const nu = performance.now();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(enhed, 0, 0, enhed, ox, oy);
+    g.lineCap = "round";
+    let naeste = Infinity; // hvornår der sker noget igen
+    skud = skud.map((s) => {
+      if (rolig) { tegnSkud(s, 1, 1); return s; }
+      const t = nu - s.start;
+      const falm = s.voks + s.staa;
+      if (t < 0) naeste = Math.min(naeste, -t);
+      else if (t < s.voks) { tegnSkud(s, 1 - (1 - t / s.voks) ** 3, Math.min(1, t / 250)); naeste = 0; }
+      else if (s.plads.fast || t < falm) { tegnSkud(s, 1, 1); if (!s.plads.fast) naeste = Math.min(naeste, falm - t); }
+      else if (t < falm + tempo.falm) { tegnSkud(s, 1, 1 - (t - falm) / tempo.falm); naeste = 0; }
+      else { naeste = Math.min(naeste, s.pause); return nyt(s.plads, nu + s.pause); }
+      return s;
+    });
+    if (naeste <= 16) billede = requestAnimationFrame(tegn);
+    else if (naeste < Infinity) ventetid = setTimeout(startTegn, naeste);
+  }
+  function startTegn() { billede ||= requestAnimationFrame(tegn); }
+
+  function maal() {
+    const skala = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = innerWidth * skala;
+    canvas.height = innerHeight * skala;
+    enhed = Math.min(innerWidth / 1280, innerHeight / 720);
+    ox = ((innerWidth - 1280 * enhed) / 2) * skala;
+    oy = ((innerHeight - 720 * enhed) / 2) * skala;
+    enhed *= skala;
+    startTegn();
+  }
+  addEventListener("resize", maal);
+  maal();
 
   return {
-    setClock,
-    // taarn: om Rådhustårnet er fremme. fyr: navnet på en styrke
-    setMode({ taarn = true, fyr = "rolig" }) {
-      root.classList.toggle("uden-taarn", !taarn);
-      root.classList.toggle("aften", fyr === "ingen"); // hjulrunden: ensfarvet himmel og lys skyline
-      const ny = STYRKER[fyr] || STYRKER.rolig;
-      if (ny !== styrke) naeste = 0;
-      styrke = ny;
-      if (rolig) stille();
+    vis(pladser, { tempo: navn = "rolig" } = {}) {
+      tempo = TEMPO[navn];
+      const nu = performance.now();
+      const gamle = skud;
+      // En plads, der også var der før, fortsætter uforstyrret
+      skud = pladser.map((p, i) => {
+        const g2 = gamle.find((s) => s.plads.x === p.x && s.plads.y === p.y && s.plads.r === p.r && nu - s.start < s.voks + s.staa);
+        return g2 ? { ...g2, plads: p } : nyt(p, nu + (p.om ?? i * (navn === "fest" ? 160 : 350)));
+      });
+      startTegn();
     },
-    salut(antal) {
-      if (rolig) return;
-      for (let i = 0; i < antal; i++) setTimeout(skyd, i * 130);
+    salut() {
+      const nu = performance.now();
+      skud = skud.map((s, i) => nyt(s.plads, nu + i * 130));
+      startTegn();
     },
   };
 }

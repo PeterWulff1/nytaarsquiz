@@ -149,3 +149,22 @@ på både mobil og storskærm. Spillerfarver (color 0..7) = `--p0..--p7` i base.
 Ingen emojis, ingen VERSALER-overskrifter, ingen reklameslogans. Tekst på storskærm mindst 24 px ved 1280 bredde, skalerer med skærmen.
 Mobil: 360 px bred og op, knapper mindst 48 px, inputs 16 px+. `prefers-reduced-motion` respekteres. Indhold fra spillere (navne) er
 tekst, aldrig HTML. Mobiler må ikke bygge DOM om, mens man trækker eller skriver: opdatér kun ved fase-/spørgsmålsskift.
+
+## Tilføjet i Fase 1 (gælder over det, der står ovenfor)
+- `js/indstillinger.js`: READ_SECONDS (læsetid), AWAY_MS, MAX_PLAYERS (16). Farver `--p0..--p15`.
+- **Læsetid**: `phase` er 'question', men `view.opensAt` er et tidspunkt (ellers null). Spørgsmål og svar kan ses, men motoren afviser
+  svar indtil da. `endsAt - duration === opensAt`. `next` i læsetiden åbner straks. Klienter skal selv låse op ved `Date.now() >= opensAt`
+  (view kommer også ca. samtidig). Under pause står `opensAt` stille relativt til `now`.
+- **away**: `players[].away` er sand, når en mobil har været væk i 8 s. Vis ALDRIG advarsler ud fra `connected`, kun `away`.
+- **Handlinger**: `{type:'skip'}` dropper runden uden point og går videre (bet, question, reveal, wheel). `pause`/`resume` virker i alle faser
+  undtagen lobby og final. `kick` som før. `view.master` har `canPause` og `canSkip`.
+- **net.js**: host-status handler kun om, hvorvidt NYE mobiler kan finde spillet. Klient-status 'flyttet' = spillet er åbnet i en anden
+  fane; forbindelsen er stoppet og prøver ikke igen. Vis en knap "Spil videre her", som kalder connect igen.
+
+## Udseende fra 30. december: "Rådhusuret ved midnat" (erstatter det gamle afsnit Udseende)
+Godkendt billede: `docs/design/raadhusuret-ved-midnat.png`, men uret lyser MIDNATSBLÅT, og hjerterkortet er BLOMME (ikke bordeaux):
+grøn og rød sammen ligner jul. Brug kun farverne i `css/base.css`. Skrift: Bodoni (alt) og klassen `.skraa` (få store ord).
+- `js/ur.js`: uret, fælles for storskærm og mobil. Det er timeren ved alle spørgsmål. `urKant()` er rammen om kortet på storskærmen.
+- `js/lyd.js`: alle lyde. Kun storskærmen spiller lyd.
+- Svarkortene: hjerter, spar, ruder, klør i den rækkefølge, `--k0..3`, `--t0..3`, `--s0..3`, `--l0..3`. Indadbuede hjørner og tynd indre streg.
+- Motoren har `{type:'midnat', ms}` i lobbyen (ventespillet "Ram midnat"); `players[].midnat` er bedste forsøg i ms eller null.

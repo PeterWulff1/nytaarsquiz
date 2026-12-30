@@ -14,7 +14,8 @@
 <div id="scene" aria-hidden="true"></div>
 <main id="stage"></main>
 <div id="overlay" hidden></div>
-<p id="net" role="status" hidden></p>
+<!-- Bliver altid på siden, så skærmlæsere opdager ny tekst. Tom = usynlig -->
+<p id="net" role="status" aria-live="polite" aria-atomic="true"></p>
 <nav id="tools" aria-label="Skærm"></nav>
 
 <!-- Åbnes filen direkte fra disken, må browseren ikke hente modulerne. Så vises kun denne besked. -->

@@ -1,6 +1,7 @@
 // Spillets motor: ren logik uden DOM og netværk. Se docs/SPEC.md.
 // Al tilstand ligger i ét objekt (S), så spillet kan gemmes og genskabes.
 import { penalty, masterChoices, LABEL, BOMB_TEXT, BLOCKED } from "./content.js";
+import { READ_SECONDS, AWAY_MS, MAX_PLAYERS } from "./indstillinger.js";
 import { WHEELS, WINNER_AGAIN, STEAL_POINTS, TONE } from "./hjulfelter.js";
 
 export const SPIN_MS = 4000; // så længe drejer hjulet på skærmene
@@ -9,7 +10,6 @@ const REJOIN_MS = 10000; // så længe venter vi på en mobil, der mistede forbi
 const BET_SECONDS = 20;
 const MIN_BET = 100;
 const WHEEL_EVERY = 5;
-const MAX_PLAYERS = 8;
 const AGAIN_MS = 2000; // pause fra "Drej igen" lander, til det nye hjul er klar
 const KORT_SKALA = { verden: 3000, danmark: 150 }; // km
 
@@ -58,14 +58,14 @@ function loadSaved(saved, ids) {
   return null;
 }
 
-export function createEngine({ questions, now = Date.now, rng = Math.random, saved = null }) {
+export function createEngine({ questions, now = Date.now, rng = Math.random, saved = null, readMs = READ_SECONDS * 1000 }) {
   const ids = questions.map((q) => q.id);
   const restored = saved ? loadSaved(saved, ids) : null;
   let S = restored || newGame(ids);
 
   if (restored) {
     // Alle skal forbinde igen, og et løbende ur står stille, til quizmasteren fortsætter
-    S.players.forEach((p) => (p.connected = false));
+    S.players.forEach((p) => Object.assign(p, { connected: false, leftAt: now(), away: false }));
     if (S.endsAt !== null && S.pausedAt === null) S.pausedAt = S.savedAt;
   }
 
@@ -96,17 +96,36 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
   }
   const deadlineFor = (pid) => S.startedAt + durationFor(pid);
 
-  function startTimer(seconds) {
-    S.startedAt = now();
+  // wait: læsetid, før uret går i gang, og svar tages imod
+  function startTimer(seconds, wait = 0) {
+    S.startedAt = now() + wait;
     S.endsAt = S.startedAt + seconds * 1000;
     S.pausedAt = null;
+    S.opened = wait === 0;
   }
+  // Læses spørgsmålet stadig? Så er der låst for svar
+  const reading = () => S.phase === "question" && (S.pausedAt ?? now()) < S.startedAt;
   function stopTimer() {
     S.startedAt = S.endsAt = S.pausedAt = null;
   }
 
   // ---------- Faseskift ----------
+  const step = () => [S.phase, S.qi, reading()].join();
+
+  // Videre fra et spørgsmål: hjul, næste spørgsmål eller vinderen
+  function advance() {
+    S.boost = null;
+    S.pausedAt = null;
+    if (wheelAfter(S.qi)) startWheel();
+    else if (isLast()) {
+      S.phase = "final";
+      S.results = null;
+      S.hits = [];
+    } else nextQuestion();
+  }
+
   function nextQuestion() {
+    S.pausedAt = null;
     if (S.phase === "wheel") {
       S.players.forEach((p) => (p.roundPoints = 0));
       S.wheel = null;
@@ -137,7 +156,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
       p.handicaps = p.handicaps.filter((h) => !fits(h));
     }
     S.phase = "question";
-    startTimer(q.seconds);
+    startTimer(q.seconds, readMs);
   }
 
   function closeTimed() {
@@ -155,7 +174,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
     if (!timed() || S.pausedAt !== null) return false;
     // En mobil, der lige er røget af, får lidt tid til at komme tilbage, før vi lukker uden den
     const online = S.players.filter((p) => p.connected || now() - (p.leftAt ?? -Infinity) < REJOIN_MS);
-    const allDone = online.length > 0 && online.every(isFinished);
+    const allDone = !reading() && online.length > 0 && online.every(isFinished);
     if (!allDone && now() <= S.endsAt + GRACE_MS) return false;
     closeTimed();
     return true;
@@ -379,6 +398,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
 
   // Quizmasteren går videre: gør resten færdig tilfældigt
   function finishWheel() {
+    S.pausedAt = null;
     for (const e of S.wheel.entries) {
       if (e.index === null) spin(e);
       if (isPending(e, "again")) { newWheel(e); spin(e); }
@@ -416,13 +436,14 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
       const old = player(pid);
       if (old) {
         old.connected = true;
+        old.away = false;
         if (clean) old.name = clean;
         if (isDrink(drink)) setDrink(old, drink);
         return true;
       }
       if (!validPid(pid) || !clean || S.players.length >= MAX_PLAYERS) return false;
       const used = S.players.map((p) => p.color);
-      const color = [0, 1, 2, 3, 4, 5, 6, 7].find((c) => !used.includes(c));
+      const color = Array.from({ length: MAX_PLAYERS }, (_, c) => c).find((c) => !used.includes(c));
       S.players.push({
         pid, name: clean, color, connected: true, drink: isDrink(drink) ? drink : 1,
         total: 0, roundPoints: 0, handicaps: [], shield: false, double: false,
@@ -434,6 +455,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
       const p = player(pid);
       if (!p || typeof connected !== "boolean" || p.connected === connected) return false;
       p.connected = connected;
+      p.away = false;
       if (!connected) p.leftAt = now();
       closeIfDone();
       return true;
@@ -448,7 +470,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
 
     answer({ pid, q, value }) {
       if (S.phase !== "question" || S.pausedAt !== null || q !== S.qi) return false;
-      if (!player(pid) || has(S.answers, pid) || now() > deadlineFor(pid) + GRACE_MS) return false;
+      if (!player(pid) || has(S.answers, pid) || reading() || now() > deadlineFor(pid) + GRACE_MS) return false;
       const clean = cleanAnswer(question(), value);
       if (clean === undefined) return false;
       S.answers[pid] = { value: clean, at: now() };
@@ -518,20 +540,31 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
       return true;
     },
 
-    next() {
+    // Ventespillet i lobbyen, "Ram midnat": ms fra XII. Det bedste forsøg gemmes. Tæller ikke med i quizzen
+    midnat({ pid, ms }) {
+      const p = player(pid);
+      if (S.phase !== "lobby" || !p || !isNum(ms) || Math.abs(ms) > 6000) return false;
+      if (p.midnat != null && Math.abs(ms) >= Math.abs(p.midnat)) return false;
+      p.midnat = Math.round(ms);
+      return true;
+    },
+
+    // step: hvad afsenderen så, da der blev trykket. Er spillet nået videre, tæller trykket ikke
+    next({ step: seen }) {
+      if (seen != null && seen !== step()) return false;
       if (S.phase === "lobby") {
         if (!S.players.length || !questions.length) return false;
         nextQuestion();
+      } else if (reading()) {
+        // Første tryk i læsetiden åbner for svar med det samme
+        const left = S.startedAt - (S.pausedAt ?? now());
+        S.startedAt -= left;
+        S.endsAt -= left;
+        S.opened = true;
       } else if (timed()) {
         closeTimed();
       } else if (S.phase === "reveal") {
-        S.boost = null;
-        if (wheelAfter(S.qi)) startWheel();
-        else if (isLast()) {
-          S.phase = "final";
-          S.results = null;
-          S.hits = [];
-        } else nextQuestion();
+        advance();
       } else if (S.phase === "wheel") {
         if (wheelDone()) nextQuestion();
         else finishWheel();
@@ -539,8 +572,22 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
       return true;
     },
 
+    // Redning: drop runden uden point og gå videre. Bombestraffe gemmes til næste gang
+    skip() {
+      if (S.phase === "wheel") nextQuestion();
+      else if (S.phase === "reveal") advance();
+      else if (timed()) {
+        for (const p of S.players) p.handicaps.push(...handicaps(p.pid));
+        const { boost } = S;
+        stopTimer();
+        advance();
+        if (S.phase !== "wheel") S.boost = boost;
+      } else return false;
+      return true;
+    },
+
     pause() {
-      if (!timed() || S.pausedAt !== null) return false;
+      if (S.phase === "lobby" || S.phase === "final" || S.pausedAt !== null) return false;
       S.pausedAt = now();
       return true;
     },
@@ -548,8 +595,10 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
     resume() {
       if (S.pausedAt === null) return false;
       const shift = pauseShift();
-      S.startedAt += shift;
-      S.endsAt += shift;
+      if (timed()) {
+        S.startedAt += shift;
+        S.endsAt += shift;
+      }
       for (const a of Object.values(S.answers)) a.at += shift;
       S.pausedAt = null;
       closeIfDone();
@@ -576,13 +625,20 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
 
   function dispatch(action) {
     if (!action || typeof action !== "object" || !has(actions, action.type)) return false;
+    if (S.pausedAt !== null && ["spin", "target", "decide", "shield"].includes(action.type)) return false; // alt står stille
     return actions[action.type](action);
   }
 
   function tick() {
-    if (closeIfDone()) return true;
-    // Et hjul er lige stoppet: skærmene skal have besked
     let changed = false;
+    // Korte udfald vises ikke: først efter AWAY_MS regnes en mobil for væk
+    for (const p of S.players) {
+      if (!p.connected && !p.away && now() - (p.leftAt ?? 0) >= AWAY_MS) p.away = changed = true;
+    }
+    if (closeIfDone()) return true;
+    if (S.phase === "question" && !S.opened && !reading()) S.opened = changed = true; // læsetiden er slut
+    if (S.pausedAt !== null) return changed;
+    // Et hjul er lige stoppet: skærmene skal have besked
     S.wheel?.entries.forEach((e) => {
       if (e.spunAt !== null && !e.landed && now() >= e.spunAt + SPIN_MS) e.landed = changed = true;
       if (isPending(e, "again") && now() >= e.spunAt + SPIN_MS + AGAIN_MS) { newWheel(e); changed = true; }
@@ -600,7 +656,11 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
     if (q.options) view.options = S.order.map((i) => q.options[i]);
     if (q.items) view.items = S.order.map((i) => q.items[i].label);
     if (q.type === "taet") Object.assign(view, { min: q.min, max: q.max, step: q.step, unit: q.unit });
-    if (q.type === "kort") view.map = q.map;
+    if (q.type === "kort") {
+      view.map = q.map;
+      // Bynavne, der ville afsløre et svar. Listen er fælles for alle kortspørgsmål, så den ikke selv afslører noget
+      view.skjul = questions.flatMap((x) => (x.map === q.map && x.skjul) || []).sort();
+    }
     return view;
   }
 
@@ -616,14 +676,15 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
     return view;
   }
 
-  function viewWheel() {
+  // Felternes tekst fylder meget, så en mobil får kun sine egne
+  function viewWheel(role, me) {
     if (S.phase !== "wheel") return null;
     return {
       round: S.wheel.round,
       done: wheelDone(),
       entries: S.wheel.entries.map(({ pid, tier, comfort, streak, respin, slices, index, spunAt, result }) => ({
         pid, tier, comfort, streak, respin, index, spunAt,
-        slices: slices.map(({ kind, share }) => ({ kind, share, label: LABEL(kind, player(pid).drink), tone: TONE[kind] })),
+        slices: role === "phone" && pid !== me ? [] : slices.map(({ kind, share }) => ({ kind, share, label: LABEL(kind, player(pid).drink), tone: TONE[kind] })),
         result: result && {
           kind: result.kind, status: result.status, target: result.target,
           text: result.text || hitText(result.hits[0]) || "",
@@ -665,7 +726,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
     switch (S.phase) {
       case "lobby": return "Start spillet";
       case "bet": return "Luk for indsatser";
-      case "question": return "Luk og vis svar";
+      case "question": return reading() ? "Åbn for svar nu" : "Luk og vis svar";
       case "reveal": return wheelAfter(S.qi) ? "Til straffehjulet" : isLast() ? "Vis vinderen" : "Næste spørgsmål";
       case "wheel": return wheelDone() ? "Næste spørgsmål" : "Gør hjulet færdigt";
       default: return "";
@@ -678,7 +739,10 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
       ? S.wheel.entries.filter((e) => isPending(e, "masterDecides") && now() >= e.spunAt + SPIN_MS) : [];
     return {
       canNext: S.phase === "lobby" ? S.players.length > 0 : S.phase !== "final",
+      step: step(),
       nextLabel: nextLabel(),
+      canPause: S.phase !== "lobby" && S.phase !== "final",
+      canSkip: timed() || S.phase === "reveal" || S.phase === "wheel",
       pending: waiting.map((e) => ({ pid: e.pid, name: player(e.pid).name })),
       choices: masterChoices,
       // Dem, der stadig kan nå at bruge deres skjold, før der trykkes videre
@@ -708,6 +772,7 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
     return structuredClone({
       phase: S.phase,
       paused: S.pausedAt !== null,
+      opensAt: reading() ? S.startedAt + pauseShift() : null, // sat, mens der er læsetid
       now: now(),
       endsAt: timed() ? S.endsAt + pauseShift() : null,
       duration: timed() ? S.endsAt - S.startedAt : null,
@@ -717,14 +782,14 @@ export function createEngine({ questions, now = Date.now, rng = Math.random, sav
       nextWheelIn: nextWheelIn(),
       final: S.qi >= 0 && isLast(),
       players: S.players.map((p) => ({
-        pid: p.pid, name: p.name, color: p.color, connected: p.connected, total: p.total,
+        pid: p.pid, name: p.name, color: p.color, connected: p.connected, away: !!p.away, total: p.total,
         rank: 1 + S.players.filter((o) => o.total > p.total).length,
-        roundPoints: p.roundPoints, answered: hasAnswered(p.pid), drink: p.drink, shield: hasShield(p),
+        roundPoints: p.roundPoints, answered: hasAnswered(p.pid), drink: p.drink, shield: hasShield(p), midnat: p.midnat ?? null,
       })),
       hits: S.hits,
       question: viewQuestion(),
       reveal: viewReveal(),
-      wheel: viewWheel(),
+      wheel: viewWheel(role, pid),
       me: role === "phone" ? viewMe(pid) : null,
       master: role === "master" ? viewMaster() : null,
     });

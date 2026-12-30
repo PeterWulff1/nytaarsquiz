@@ -1,7 +1,7 @@
 // Quizmasterens fjernbetjening. Åbnes med koden og nøglen fra storskærmen: master.html?kode=1234&key=abcd
 
 import { connect, myPid } from "./net.js";
-import { h, num, signed, setText, colorOf, store, keepAwake, makeTimer, startDemo } from "./phone.js";
+import { h, num, signed, setText, colorOf, store, keepAwake, steadyPage, makeTimer, makeNetBar, movedScreen, startDemo } from "./phone.js";
 
 const SPIN_MS = 4000;
 const params = new URLSearchParams(location.search);
@@ -13,7 +13,9 @@ if (!access.code || !access.key) access = store.get("quiz-master") || access;
 
 const ui = {};
 const nameOf = (v, id) => v.players.find((p) => p.pid === id)?.name ?? "En spiller";
-const send = (action) => link?.send(action);
+const send = (action) => { if (link?.send(action) === false && view) ui.net.showNow(); }; // trykket nåede ikke frem
+// Læser spillerne stadig? Så er der ikke åbnet for svar endnu
+const reading = (v) => v.opensAt != null && (v.paused || Date.now() < v.opensAt);
 
 // ---------- Ramme (bygges én gang) ----------
 function buildFrame(root) {
@@ -28,25 +30,37 @@ function buildFrame(root) {
   ui.players = h("ul", { class: "styr" });
   ui.pause = h("button", { type: "button", class: "knap stille", onclick: () => send({ type: view?.paused ? "resume" : "pause" }) }, "Pause");
   ui.next = h("button", { type: "button", class: "knap", onclick: next }, "Næste");
-  ui.net = h("p", { class: "net", role: "status", hidden: true });
+  ui.skip = h("button", { type: "button", class: "knap stille", onclick: () =>
+    ask("Spring runden over?", "Den giver ingen point, og spillet går videre med det samme.", "Spring over", { type: "skip" }, roundOf(view)) }, "Spring runden over");
+  ui.net = makeNetBar();
   ui.confirm = h("dialog", { class: "niveau" });
   ui.main = h("main", { class: "scene rul master" },
-    h("div", { class: "hoved" }, ui.where, ui.timer.el), ui.title, ui.mine, ui.decide, ui.shields, ui.answer,
-    h("section", {}, ui.count, ui.players),
+    h("div", { class: "spm-tekst" }, h("div", { class: "ord" }, ui.where, ui.title), ui.timer.el), ui.mine, ui.decide, ui.shields, ui.answer,
+    h("section", {}, ui.count, ui.players), ui.skip,
     h("button", { type: "button", class: "knap fare", onclick: () =>
       ask("Start et nyt spil?", "Alle point bliver nulstillet. Spillerne bliver i spillet.", "Start nyt spil", { type: "reset" }) }, "Nyt spil"));
-  root.replaceChildren(ui.main, h("footer", { class: "bund" }, ui.pause, ui.next), ui.net, ui.confirm);
+  root.replaceChildren(ui.main, h("footer", { class: "bund" }, ui.net.el, ui.pause, ui.next), ui.confirm);
 }
 
-// Ét tryk skal kun give ét skridt, også hvis man kommer til at trykke to gange
-let nextAt = 0;
+// Ét tryk skal kun give ét skridt. Når knappen har fået en ny betydning (fx fra "Åbn for svar nu" til
+// "Luk og vis svar"), tæller tryk først igen efter et øjeblik, uanset om det var os eller uret, der skiftede den.
+const NEXT_GUARD = 1200;
+let nextAt = 0, labelAt = 0;
 function next() {
-  if (Date.now() - nextAt < 900) return;
-  nextAt = Date.now();
-  send({ type: "next" });
+  const now = Date.now();
+  if (!view || now - nextAt < 900 || now - labelAt < NEXT_GUARD) return;
+  // Åbner eller lukker spørgsmålet sig selv lige om lidt, kunne trykket nå frem for sent og ramme næste skridt
+  const soon = view.opensAt ?? view.endsAt;
+  if (!view.paused && soon != null && soon - now < 400) return;
+  nextAt = now;
+  send({ type: "next", step: view?.master?.step });
 }
 
-function ask(title, text, yes, action) {
+// round: spørgsmålet lukkes af sig selv, hvis spillet er gået videre imens
+const roundOf = (v) => v && [v.phase, v.qNo, v.wheel?.round].join();
+let askRound = null;
+function ask(title, text, yes, action, round = null) {
+  askRound = round;
   ui.confirm.replaceChildren(
     h("h2", {}, title), h("p", {}, text),
     h("button", { type: "button", class: "knap fare fyldt", onclick: () => { ui.confirm.close(); send(action); } }, yes),
@@ -83,7 +97,7 @@ function render(v) {
   setText(ui.where, v.qNo ? `Spørgsmål ${v.qNo} af ${v.qTotal}` : `Kode ${v.code ?? access.code}`);
   setText(ui.title, PHASE[v.phase](v));
   ui.timer.update(v);
-  ui.timer.el.style.visibility = v.endsAt == null && !v.paused ? "hidden" : "";
+  ui.timer.el.hidden = v.endsAt == null;
 
   const showAnswer = m.correctText && (v.phase === "question" || v.phase === "reveal");
   ui.answer.hidden = !showAnswer;
@@ -116,10 +130,10 @@ function render(v) {
     mine.map((x) => h("p", {}, h("strong", {}, from(x) + ": "), x.text))]);
 
   // Spillerne
-  const here = v.players.filter((p) => p.connected).length;
+  const here = v.players.filter((p) => !p.away || p.answered).length;
   const doing = { bet: "har satset", question: "har svaret" }[v.phase];
   const spun = v.wheel?.entries.filter((e) => e.index != null) ?? [];
-  setText(ui.count, v.phase === "wheel" ? `${spun.length} af ${v.wheel.entries.length} har drejet`
+  if (!paintReading()) setText(ui.count, v.phase === "wheel" ? `${spun.length} af ${v.wheel.entries.length} har drejet`
     : doing ? `${v.players.filter((p) => p.answered).length} af ${here} ${doing}` : `${v.players.length} ${v.players.length === 1 ? "spiller" : "spillere"}`);
   rebuild(ui.players, v.players.map((p) => [p.pid, p.name, p.color]), () => v.players.map(playerRow));
   if (!v.players.length) rebuild(ui.players, "tom", () => [h("li", { class: "svag" }, "Ingen er kommet med endnu.")]);
@@ -130,7 +144,8 @@ function render(v) {
     const e = v.wheel?.entries.find((x) => x.pid === p.pid);
     const ready = v.phase === "wheel" ? e?.index != null : p.answered;
     let state = "";
-    if (!p.connected) state = "Væk";
+    if (p.away) state = "Væk";
+    else if (reading(v)) state = "Læser";
     else if (doing) state = ready ? "Klar" : "Mangler";
     else if (v.phase === "wheel" && e) state = !ready ? "Mangler at dreje" : !landed(p.pid) ? "Drejer" : e.result?.status === "pending" ? ({ masterDecides: "Venter på dig", again: "Får et nyt hjul" }[e.result.kind] ?? "Vælger offer") : "Færdig";
     else if (v.phase === "reveal") state = v.reveal.results[p.pid]?.points ? signed(v.reveal.results[p.pid].points) : "";
@@ -140,11 +155,25 @@ function render(v) {
     s.classList.toggle("mangler", state === "Væk");
   }
 
-  setText(ui.next, m.nextLabel || "Næste");
+  const label = m.nextLabel || "Næste";
+  if (ui.next.textContent !== label) {
+    setText(ui.next, label);
+    labelAt = Date.now();
+    ui.next.animate?.([{ opacity: 0.5 }, { opacity: 1 }], { duration: NEXT_GUARD, easing: "ease-in" }); // toner op, til den virker igen
+  }
   ui.next.disabled = !m.canNext;
   setText(ui.pause, v.paused ? "Fortsæt" : "Pause");
   ui.pause.classList.toggle("paa", v.paused);
-  ui.pause.disabled = !v.paused && v.phase !== "bet" && v.phase !== "question"; // kun noget at stoppe, når uret går
+  ui.pause.disabled = !m.canPause;
+  ui.skip.hidden = !m.canSkip;
+  if (askRound && askRound !== roundOf(v)) { askRound = null; ui.confirm.close(); }
+}
+
+// Nedtælling til, at der åbnes for svar
+function paintReading() {
+  if (!reading(view)) return false;
+  setText(ui.count, `Spillerne læser. Åbner om ${Math.max(1, Math.ceil((view.opensAt - Date.now()) / 1000))}`);
+  return true;
 }
 
 function playerRow(p) {
@@ -177,20 +206,34 @@ function showAccess(message = "") {
   document.getElementById("app").replaceChildren(h("main", { class: "scene rul" }, form));
 }
 
-let netTimer = null, lastStatus = "";
+let moved = null; // beskeden om, at spillet er åbent i en anden fane
 function onStatus(s) {
-  lastStatus = s;
-  clearTimeout(netTimer);
-  if (s === "forbundet") return void (ui.net.hidden = true);
-  netTimer = setTimeout(() => {
-    setText(ui.net, lastStatus === "findes-ikke" ? `Vi kan ikke finde spil ${access.code}. Er storskærmen åben?` : view ? "Forbindelsen røg. Vi prøver igen." : "Forbinder …");
-    ui.net.hidden = false;
-  }, view ? 1200 : 0);
+  if (s === "flyttet") return showMoved();
+  if (view) return ui.net.status(s);
+  // Vi har ikke været med endnu, så her er der plads til at sige det i overskriften
+  if (s !== "forbundet") setText(ui.title, s === "findes-ikke" ? `Vi kan ikke finde spil ${access.code}. Er storskærmen åben? Vi prøver igen.`
+    : s === "afbrudt" ? "Ingen forbindelse. Vi prøver igen." : ui.title.textContent);
+}
+function showMoved() {
+  link?.close();
+  link = null;
+  if (ui.confirm.open) ui.confirm.close();
+  ui.net.reset();
+  const app = document.getElementById("app");
+  moved = movedScreen(() => {
+    moved.remove();
+    moved = null;
+    app.inert = false;
+    begin();
+  });
+  app.inert = true;
+  document.body.append(moved);
 }
 
 function begin() {
   store.set("quiz-master", access);
   made.clear();
+  view = null;
   buildFrame(document.getElementById("app"));
   ui.main.inert = true;
   setText(ui.title, "Forbinder til storskærmen");
@@ -204,10 +247,13 @@ function begin() {
 }
 
 keepAwake();
+steadyPage();
 // Tiden og hjulets landing følger uret, også når der ikke kommer noget nyt
 setInterval(() => {
-  if (!view) return;
+  ui.net?.tick();
+  if (!view || moved) return;
   ui.timer.tick();
+  if (!view.paused) paintReading();
   if (view.phase === "wheel" && Date.now() - lastView > 400) render(view);
 }, 100);
 

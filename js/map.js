@@ -1,20 +1,29 @@
 // Kortet til "sæt en nål". Bruges på mobil (vælg et sted) og storskærm (vis alles nåle).
 //
-//   createMap({ map, onPick, pins, value, color }) → { el, setPins(pins), value(), lock() }
+//   createMap({ map, onPick, pins, value, color, skjul }) → { el, setPins(pins), value(), lock() }
 //
 // map:    'verden' eller 'danmark'
 // onPick: kaldes med {lon, lat}, hver gang nålen flyttes. Udeladt = kortet er kun til visning,
 //         og så zoomer det selv ind på nålene.
 // pins:   [{lon, lat, color, label, big}]. color = CSS-farve eller spillernummer 0..7. big = facit.
 // value, color: (valgfrit) nål, der allerede er sat, og dens farve.
+// skjul:  (valgfrit) stednavne, der ikke må stå på kortet, fx ['Randers'], når Randers er svaret.
+//         Navnene selv står i js/stednavne.js.
 //
 // el fylder forælderens bredde og har selv en passende højde. Sæt height i CSS for at bestemme den selv.
 import { MAPS, project, unproject } from './mapdata.js';
+import { STEDNAVNE } from './stednavne.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const MAX_ZOOM = { verden: 14, danmark: 7 };
 const MAX_FIT = { verden: 3.2, danmark: 2 }; // største automatiske zoom ved visning
 const TAP_SLOP = 10; // px fingeren må flytte sig, og det stadig er et tryk
+const DOUBLE_TAP_MS = 300; // to tryk så tæt på hinanden zoomer ind
+const PINCH_SPEED = 1.25; // 1 = kortet følger fingrene præcist, højere = hurtigere zoom
+
+// Så langt skal man være zoomet ind, før navne med rang 1, 2, 3 og 4 vises.
+// Tallet er kortets bredde målt i skriftstørrelser, så det passer til både mobil og storskærm.
+const NAME_LEVELS = { verden: [0, 48, 85, 150], danmark: [0, 40, 60, 95] };
 
 function svgEl(name, attrs = {}, text) {
   const node = document.createElementNS(NS, name);
@@ -35,7 +44,29 @@ function pinShape({ color, big }) {
   return g;
 }
 
-export function createMap({ map = 'verden', onPick, pins = [], value: startValue = null, color } = {}) {
+// --- Browserens egen zoom slås fra, så længe et kort, man kan trykke på, er på siden.
+// Et knib kan begynde med den ene finger uden for kortet, så det skal gøres for hele siden.
+// (iPhone er ligeglad med user-scalable=no, så derfor både CSS-klassen og de her lyttere.)
+const activeMaps = new Set();
+const stop = (event) => { if (event.cancelable) event.preventDefault(); };
+const stopPinch = (event) => { if (event.touches.length > 1) stop(event); };
+const stopCtrlWheel = (event) => { if (event.ctrlKey) stop(event); }; // knib på en pegeplade
+const PAGE_GUARDS = [
+  ['gesturestart', stop], ['gesturechange', stop], ['gestureend', stop], // findes kun i Safari
+  ['touchmove', stopPinch], ['wheel', stopCtrlWheel],
+];
+function guardPage(el, on) {
+  const before = activeMaps.size;
+  if (on) activeMaps.add(el); else activeMaps.delete(el);
+  if (Boolean(before) === Boolean(activeMaps.size)) return;
+  document.documentElement.classList.toggle('k-map-open', on);
+  for (const [type, handler] of PAGE_GUARDS) {
+    if (on) document.addEventListener(type, handler, { passive: false });
+    else document.removeEventListener(type, handler);
+  }
+}
+
+export function createMap({ map = 'verden', onPick, pins = [], value: startValue = null, color, skjul = [] } = {}) {
   const data = MAPS[map];
   const { proj, width: W, height: H, box } = data;
   const interactive = typeof onPick === 'function';
@@ -54,8 +85,9 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
   world.append(svgEl('path', { d: data.land, class: data.focus ? 'k-land k-land-far' : 'k-land' }));
   if (data.focus) world.append(svgEl('path', { d: data.focus, class: 'k-land' }));
   world.append(svgEl('path', { d: data.borders, class: 'k-border' }));
+  const nameLayer = svgEl('g', { 'aria-hidden': 'true' });
   const pinLayer = svgEl('g');
-  svg.append(world, pinLayer);
+  svg.append(world, nameLayer, pinLayer); // nålene ligger øverst
   frame.append(svg);
   el.append(frame);
 
@@ -92,6 +124,7 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
   }
 
   let queued = 0;
+  let drawnScale = 0;
   function drawSoon() { queued ||= requestAnimationFrame(draw); }
 
   function draw() {
@@ -101,14 +134,81 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
     if (interactive) limit(); // ved visning har fitPins sørget for det
     const zoomed = scale > base * 1.01;
     world.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${scale})`);
-    world.style.setProperty('--k-px', 1 / scale); // 1 skærmpixel i kortets enhed, til stregtykkelse
+    if (scale !== drawnScale) world.style.setProperty('--k-px', 1 / scale); // 1 skærmpixel i kortets enhed, til stregtykkelse
+    drawnScale = scale;
     el.classList.toggle('k-zoomed', zoomed);
     if (controls) {
       controls.plus.disabled = scale >= base * MAX_ZOOM[map] * 0.999;
       controls.minus.disabled = !zoomed;
       if (zoomed) controls.hint.textContent = '';
     }
-    drawPins();
+    const taken = drawPins();
+    // Når man bare flytter kortet, skubbes hele laget. Navnene vælges kun igen ved zoom eller en ny nål
+    nameLayer.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)})`);
+    if (namesFor.scale !== scale || namesFor.w !== w || namesFor.picked !== picked || namesFor.shown !== shown) {
+      namesFor = { scale, w, picked, shown };
+      placeNames(taken);
+    }
+  }
+
+  // --- Stednavne
+  let namesFor = {}; // det, navnene sidst blev valgt ud fra
+  let nameFont = 0;
+  const names = makeNames(STEDNAVNE[map], skjul);
+  nameLayer.append(...names.map((n) => n.g));
+  // Bredderne er forkerte, indtil skriften er hentet, så mål igen bagefter
+  document.fonts?.ready.then(() => {
+    for (const n of names) n.em = 0;
+    namesFor = {};
+    drawSoon();
+  });
+
+  // Vis de vigtigste navne, der er plads til. Koordinaterne er uden tx og ty (dem har laget selv).
+  function placeNames(pinBoxes) {
+    const font = interactive ? clamp(w * 0.034, 12, 16) : clamp(w * 0.029, 12, 42);
+    const detail = (W * scale) / font;
+    const pad = font * (interactive ? 0.3 : 0.7); // luft om hvert navn, mest på storskærmen
+    const taken = pinBoxes.map(([x0, y0, x1, y1]) => [x0 - tx, y0 - ty, x1 - tx, y1 - ty]);
+    const pinNames = shown.map((p) => p?.label);
+    if (font !== nameFont) nameLayer.setAttribute('font-size', font.toFixed(1));
+    nameFont = font;
+    for (const n of names) {
+      n.em ||= textWidth(n.name, 100, n.dot ? 500 : 700) / 100 + (n.dot ? 0 : n.name.length * 0.04); // 0.04 = letter-spacing i CSS
+      const place = detail >= NAME_LEVELS[map][n.rank - 1] && !pinNames.includes(n.name)
+        ? findNamePlace(n, font, pad, taken) : null;
+      if (Boolean(place) !== n.visible) {
+        n.visible = Boolean(place);
+        n.g.style.display = place ? '' : 'none';
+      }
+      if (!place) continue;
+      taken.push(place.box);
+      n.g.setAttribute('transform', `translate(${place.x.toFixed(1)} ${place.y.toFixed(1)})`);
+      const side = `${place.dx.toFixed(1)} ${(place.dy + font * 0.35).toFixed(1)}`;
+      if (side === n.side) continue; // teksten står stadig samme sted ved sin prik: spar arbejdet
+      n.side = side;
+      n.text.setAttribute('transform', `translate(${side})`);
+      n.dot?.setAttribute('r', (font * 0.18).toFixed(1));
+    }
+  }
+
+  // Et land står midt på sit punkt. En by prøver til højre, venstre, over og under prikken.
+  function findNamePlace(n, font, pad, taken) {
+    const [mx, my] = project(proj, n.lon, n.lat);
+    const [x, y] = [mx * scale, my * scale];
+    const half = (n.em * font) / 2;
+    const r = n.dot ? font * 0.2 : 0;
+    const spots = n.dot
+      ? [[half + font * 0.45, 0], [-half - font * 0.45, 0], [0, -font * 0.8], [0, font * 0.8]]
+      : [[0, 0]];
+    for (const [dx, dy] of spots) {
+      const box = [Math.min(x - r, x + dx - half), Math.min(y - r, y + dy - font * 0.5),
+        Math.max(x + r, x + dx + half), Math.max(y + r, y + dy + font * 0.5)];
+      const hit = taken.some((t) => box[0] - pad < t[2] && box[2] + pad > t[0] && box[1] - pad / 2 < t[3] && box[3] + pad / 2 > t[1]);
+      // Kortet på storskærmen står stille, så dér må et navn ikke blive skåret over af kanten
+      const cut = !interactive && (box[0] + tx < 6 || box[2] + tx > w - 6 || box[1] + ty < 6 || box[3] + ty > h - 6);
+      if (!hit && !cut) return { x, y, dx, dy, box };
+    }
+    return null;
   }
 
   const pinSize = () => clamp(Math.min(w, h * 1.4) / 420, 1, 2.6);
@@ -145,6 +245,7 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
       if (place.far) leaders.push(svgEl('line', { x1: s.x, y1: s.y - 22 * s.size, x2: place.x, y2: place.y, class: 'k-pin-leader' }));
     }
     pinLayer.replaceChildren(...leaders, ...drops, ...texts);
+    return taken; // her må der ikke stå stednavne
   }
 
   function findPlace(s, tw, font, taken) {
@@ -190,6 +291,8 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
 
   function resize() {
     const nw = frame.clientWidth; const nh = frame.clientHeight;
+    // Kaldes også, når kortet kommer på siden, og når det fjernes igen (så er bredden 0)
+    if (interactive) guardPage(el, nw > 0);
     if (!nw || !nh || (nw === w && nh === h)) return;
     const center = w ? [(w / 2 - tx) / scale, (h / 2 - ty) / scale, scale / base] : null;
     w = nw; h = nh;
@@ -249,6 +352,7 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
     const fingers = new Map();
     let grip = null; // knib: { x, y } = kortpunktet mellem fingrene, d = afstand og scale ved start
     let tap = null; // muligt tryk: { x, y }, null hvis bevægelsen er blevet til noget andet
+    let lastTap = null; // forrige tryk: { x, y, time }, til dobbelttryk
     const at = (event) => {
       const r = svg.getBoundingClientRect();
       return [event.clientX - r.left, event.clientY - r.top];
@@ -275,7 +379,7 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
       if (fingers.size === 2) {
         fingers.set(event.pointerId, p);
         const now = pinch();
-        scale = clamp((grip.scale * now.d) / grip.d, base, base * MAX_ZOOM[map]);
+        scale = clamp(grip.scale * (now.d / grip.d) ** PINCH_SPEED, base, base * MAX_ZOOM[map]);
         // Det samme sted på kortet bliver mellem fingrene
         tx = now.x - grip.x * scale;
         ty = now.y - grip.y * scale;
@@ -293,18 +397,45 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
     });
     svg.addEventListener('pointerup', (event) => {
       if (!fingers.delete(event.pointerId)) return;
-      if (tap && fingers.size === 0) pick(toLonLat(tap.x, tap.y));
+      // Løftes den ene finger efter et knib, er tap null: den anden flytter kortet videre og sætter ingen nål
+      if (tap && fingers.size === 0) tapped(tap);
       tap = null;
     });
     svg.addEventListener('pointercancel', (event) => { fingers.delete(event.pointerId); tap = null; });
-    // Uden zoom må én finger rulle siden (touch-action i CSS), men to fingre er altid kortets
-    for (const type of ['touchstart', 'touchmove']) {
-      svg.addEventListener(type, (event) => { if (event.touches.length > 1) event.preventDefault(); }, { passive: false });
+
+    // Første tryk sætter nålen med det samme. Et hurtigt tryk mere samme sted zoomer ind.
+    function tapped({ x, y }) {
+      const time = performance.now();
+      const double = lastTap && time - lastTap.time < DOUBLE_TAP_MS && Math.hypot(x - lastTap.x, y - lastTap.y) < 30;
+      if (double && scale < base * MAX_ZOOM[map] * 0.999) {
+        lastTap = null;
+        zoomAt(2, x, y);
+      } else {
+        lastTap = { x, y, time };
+        pick(toLonLat(x, y));
+      }
     }
+
+    // Kortet bruger pointer-events ovenfor. Her siges nej til det, browseren selv ville gøre med fingrene
+    for (const type of ['touchstart', 'touchmove', 'touchend']) svg.addEventListener(type, stop, { passive: false });
+    // Knib med den ene finger uden for kortet er heller ikke et tryk
+    svg.addEventListener('touchmove', (event) => { if (event.touches.length > 1) tap = null; }, { passive: true });
+
+    // Hjul og pegeplade. deltaMode: 0 = pixels, 1 = linjer, 2 = sider. Et knib på en pegeplade
+    // kommer som ctrl+hjul med meget små tal, så de ganges op.
     svg.addEventListener('wheel', (event) => {
       event.preventDefault();
-      zoomAt(Math.exp(-event.deltaY * 0.002), ...at(event));
+      const pixels = event.deltaY * [1, 33, 300][event.deltaMode] * (event.ctrlKey ? 8 : 1);
+      zoomAt(Math.exp(-clamp(pixels, -150, 150) * 0.002), ...at(event));
     }, { passive: false });
+
+    // Safari på Mac sender i stedet sine egne gesture-events. På iPhone klarer fingrene ovenfor det.
+    let gestureScale = 1;
+    svg.addEventListener('gesturestart', () => { gestureScale = 1; });
+    svg.addEventListener('gesturechange', (event) => {
+      if (fingers.size === 0) zoomAt(event.scale / gestureScale, ...at(event));
+      gestureScale = event.scale;
+    });
 
     // --- Tastatur
     svg.setAttribute('tabindex', 0);
@@ -345,10 +476,28 @@ export function createMap({ map = 'verden', onPick, pins = [], value: startValue
   };
 }
 
+// Laver ét <g> pr. stednavn én gang. Bagefter flyttes, vises og skjules de bare.
+function makeNames(lists, hidden) {
+  const names = [];
+  for (const [kind, list] of Object.entries(lists)) {
+    for (const [name, lon, lat, rank] of list) {
+      if (hidden.includes(name)) continue;
+      const g = svgEl('g', { class: `k-name k-name-${kind}` });
+      g.style.display = 'none';
+      const dot = kind === 'byer' ? svgEl('circle', { class: 'k-name-dot' }) : null;
+      const text = svgEl('text', { 'text-anchor': 'middle' }, name);
+      if (dot) g.append(dot);
+      g.append(text);
+      names.push({ name, lon, lat, rank, g, text, dot, em: 0, visible: false }); // em = bredde ved skriftstørrelse 1
+    }
+  }
+  return names.sort((a, b) => a.rank - b.rank); // vigtigst først, så de får plads først
+}
+
 // Tekstbredde uden at røre siden
 let context;
-function textWidth(text, font) {
+function textWidth(text, font, weight = 700) {
   context ||= document.createElement('canvas').getContext('2d');
-  context.font = `700 ${font}px Outfit, system-ui, sans-serif`;
+  context.font = `${weight} ${font}px Bodoni, Didot, Georgia, serif`;
   return context.measureText(text).width;
 }

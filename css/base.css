@@ -1,22 +1,39 @@
 /* Fælles farver og grundregler for alle tre sider */
 @font-face {
-  font-family: Outfit;
-  src: url("../vendor/outfit.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: Bodoni;
+  src: url("../vendor/bodoni-moda.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+/* Skråskrift. Kun til få store ord: facit på kortet, Stillingen, vinderen */
+@font-face {
+  font-family: Pinyon;
+  src: url("../vendor/pinyon-script.woff2") format("woff2");
   font-display: swap;
 }
 
 :root {
   color-scheme: dark;
-  --nat: #0c2430;
-  --himmel: #17505a;
-  --by: #174650;
-  --lys: #fdf6e6;
-  --moerk: #10212a;
-  --koral: #ff9484;
-  --mint: #8fe3c8;
-  --gul: #ffe08a;
-  --rod: #7d3b33;
+  /* Rådhusuret ved midnat */
+  --nat: #0b2c25;       /* flaskegrøn bund */
+  --himmel: #1b4a3e;    /* lysere flade på bunden */
+  --by: #12392f;        /* låste kort og paneler */
+  --lys: #f6efdf;       /* elfenben: tekst */
+  --moerk: #14201c;     /* tekst på lyse flader */
+  --gul: #e2c78e;       /* champagne: det vigtigste */
+  --guld: #c9a45c;      /* streger og kanter */
+  --blaa: #28508f;      /* tændt glas i uret */
+  --glas: #101a1c;      /* slukket glas */
+  --ir: #4f8f7d;        /* irgrøn kobber */
+  --ir-moerk: #2f6557;
+  --mint: #a9d8c3;      /* godt */
+  --koral: #f2b09a;     /* skidt og advarsler */
+  --rod: #5a2350;       /* mørk flade til straffe (blomme, ikke rød: grøn og rød bliver jul) */
+  /* De fire svarkort: hjerter, spar, ruder, klør. --kN er fladen, --tN teksten, --sN symbolet, --lN stregen */
+  --k0: #5a2350; --t0: var(--lys);   --s0: var(--gul);  --l0: var(--gul);
+  --k1: #f6efdf; --t1: var(--moerk); --s1: #5a2350;     --l1: var(--guld);
+  --k2: #15233f; --t2: var(--lys);   --s2: var(--gul);  --l2: var(--gul);
+  --k3: #e2c78e; --t3: var(--moerk); --s3: var(--moerk); --l3: #7d5f26;
   /* Spillerfarver */
   --p0: #ff9484;
   --p1: #8fe3c8;
@@ -26,6 +43,14 @@
   --p5: #c3e88d;
   --p6: #ffb870;
   --p7: #d9d2ff;
+  --p8: #7fd4f2;
+  --p9: #f7c6b0;
+  --p10: #b7a6ff;
+  --p11: #e4e27a;
+  --p12: #ff9fb8;
+  --p13: #9fe0a0;
+  --p14: #e0bd8c;
+  --p15: #cfe3ea;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -33,8 +58,11 @@ body {
   margin: 0;
   background: var(--nat);
   color: var(--lys);
-  font-family: Outfit, system-ui, sans-serif;
-  font-weight: 500;
+  font-family: Bodoni, "Bodoni 72", Didot, Georgia, serif;
+  font-weight: 600;
+  /* Skriftens udgave til små størrelser har kraftigere streger, så den kan læses på afstand */
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" 6;
 }
 button, input { font: inherit; }
 button { cursor: pointer; }
@@ -42,3 +70,11 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Uret (js/ur.js) */
+.ur { display: block; width: 100%; height: auto; }
+.ur text { font-family: Bodoni, Didot, Georgia, serif; }
+.ur-tal { font-size: 16.5px; font-weight: 800; fill: var(--gul); }
+.ur-midte { font-size: 41px; font-weight: 700; fill: var(--lys); }
+.ur-midte.lang { font-size: 28px; }
+.skraa { font-family: Pinyon, "Snell Roundhand", cursive; font-weight: 400; font-variation-settings: normal; }
