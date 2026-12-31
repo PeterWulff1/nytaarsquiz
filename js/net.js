@@ -3,10 +3,13 @@
 // går alt direkte mellem mobil og pc. Derfor må et udfald hos PeerJS aldrig lukke en forbindelse, der virker.
 // vendor/peerjs.min.js skal være indlæst på siden før dette modul.
 
+import { reserveVaert, reserveMobil } from "./reserve.js";
+
 const PREFIX = "nytaarsquiz26-";
 const BEAT_MS = 3000;    // så tit sender mobilen et livstegn
 const SILENT_MS = 15000; // så længe må der være stille, før forbindelsen regnes for død
-const CONNECT_MS = 7000;  // så længe må et forsøg på at forbinde tage
+const CONNECT_MS = 12000; // så længe må et forsøg på at forbinde tage
+const RESERVE_MS = 2500;  // er mobilen ikke på efter så lang tid, prøves reservevejen også (reserve.js)
 const PROBE_MS = 2500;   // så hurtigt skal værten svare, når mobilen vågner
 
 // Til test kan man sætte window.QUIZ_PEER = {host, port, path} før modulet køres.
@@ -121,6 +124,7 @@ export function hostGame({ code, key, onAction, onStatus = () => {} }) {
   addEventListener("pagehide", leave);
 
   open();
+  const reserve = reserveVaert(code, accept);
   return {
     // viewFor(role, pid) kommer fra motoren
     broadcast(viewFor) {
@@ -131,6 +135,7 @@ export function hostGame({ code, key, onAction, onStatus = () => {} }) {
       clearInterval(watch);
       removeEventListener("pagehide", leave);
       peer.destroy();
+      reserve.close();
     },
   };
 }
@@ -170,6 +175,10 @@ export function connect({ code, key = null, pid = myPid(), onView, onStatus = ()
   let lastSeen = 0;
   let startedAt = 0;
   let tries = 0;
+  let forsoeg = 0;            // nummeret på det forsøg, der er i gang
+  let reserve = null;         // reservevejen, når den er i brug
+  let reserveTimer = null;
+  let reserveFoerst = false;  // reservevejen virkede sidst, så prøv den med det samme næste gang
 
   // Vent lidt længere for hvert forsøg, og aldrig præcis lige længe, så alle ikke kommer på én gang
   function retry() {
@@ -183,40 +192,66 @@ export function connect({ code, key = null, pid = myPid(), onView, onStatus = ()
     // En skjult fane eller en låst mobil venter, til den er fremme igen (se wake). Ellers kan den tage pladsen fra fanen i brug
     if (document.visibilityState !== "visible" && tries > 0) return void clearTimeout(timer);
     clearTimeout(timer);
+    clearTimeout(reserveTimer);
     online = false;
     conn = null;
     startedAt = Date.now();
+    const nu = ++forsoeg;
+    let fejl = "afbrudt";
     onStatus("forbinder");
     peer?.destroy();
-    const mine = (peer = new window.Peer(peerOptions()));
-    mine.on("open", () => {
-      if (mine !== peer || closed || conn) return;
-      const c = (conn = mine.connect(PREFIX + code, { reliable: true, serialization: "json" }));
+    reserve?.close();
+    reserve = null;
+
+    // Bruges af begge veje. Den første, der åbner, vinder, og den anden lukkes
+    const brug = (c, vej) => {
       c.on("open", () => {
-        if (c !== conn || closed) return;
+        if (nu !== forsoeg || closed || online) return void c.close();
+        conn = c;
         online = true;
         tries = 0;
+        clearTimeout(timer);
+        clearTimeout(reserveTimer);
         lastSeen = Date.now();
+        reserveFoerst = vej === "reserve";
+        if (reserveFoerst) mine.destroy();
+        else { reserve?.close(); reserve = null; }
         sendTo(c, { hello: { pid, key, tab: TAB } });
         onStatus("forbundet");
       });
-      c.on("data", () => { if (c === conn) lastSeen = Date.now(); });
-      c.on("data", joiner((msg) => {
-        if (c !== conn || closed) return;
+      const saml = joiner((msg) => {
         if (msg.moved) { stop(); onStatus("flyttet"); return; }
         if (msg.view) onView(localTimes(msg.view));
-      }));
-      c.on("close", () => {
-        if (c !== conn || closed) return;
-        lost();
       });
+      c.on("data", (msg) => {
+        if (c !== conn || closed) return;
+        lastSeen = Date.now();
+        saml(msg);
+      });
+      c.on("close", () => { if (c === conn && !closed && nu === forsoeg) lost(); });
+    };
+    const proevReserve = () => {
+      if (nu !== forsoeg || closed || online || reserve) return;
+      reserve = reserveMobil(code, (c) => brug(c, "reserve"));
+    };
+
+    const mine = (peer = new window.Peer(peerOptions()));
+    mine.on("open", () => {
+      if (mine !== peer || closed || online) return;
+      brug(mine.connect(PREFIX + code, { reliable: true, serialization: "json" }), "direkte");
     });
     mine.on("error", (e) => {
       // Er vi på spillet, er det kun opslaget hos PeerJS, der fejler. Det er ligegyldigt: rør ikke forbindelsen.
       if (mine !== peer || closed || online) return;
-      onStatus(e.type === "peer-unavailable" ? "findes-ikke" : "afbrudt");
-      retry();
+      if (e.type === "peer-unavailable") fejl = "findes-ikke";
+      proevReserve();
     });
+    reserveTimer = setTimeout(proevReserve, reserveFoerst ? 0 : RESERVE_MS);
+    timer = setTimeout(() => {
+      if (nu !== forsoeg || closed || online) return;
+      onStatus(fejl);
+      retry();
+    }, CONNECT_MS);
   }
   function lost() {
     online = false;
@@ -228,7 +263,7 @@ export function connect({ code, key = null, pid = myPid(), onView, onStatus = ()
   const beat = setInterval(() => {
     if (closed) return;
     if (!online) {
-      if (document.visibilityState === "visible" && Date.now() - startedAt > CONNECT_MS) { onStatus("afbrudt"); start(); }
+      if (document.visibilityState === "visible" && Date.now() - startedAt > CONNECT_MS + 8000) { onStatus("afbrudt"); start(); }
       return;
     }
     sendTo(conn, { ping: 1 });
@@ -257,6 +292,8 @@ export function connect({ code, key = null, pid = myPid(), onView, onStatus = ()
     document.removeEventListener("visibilitychange", wake);
     removeEventListener("online", wake);
     removeEventListener("pageshow", wake);
+    clearTimeout(reserveTimer);
+    setTimeout(() => reserve?.close(), 50);
     peer?.destroy();
   }
 

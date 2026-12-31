@@ -1178,7 +1178,7 @@ function onStatus(s) {
   if (sceneKey === "join") {
     // Et enkelt forsøg kan glippe, især på mobilnet. net.js prøver selv igen, så meld først fejl efter nogle gange
     if (s === "findes-ikke" || s === "afbrudt") {
-      if (++joinTries < (s === "findes-ikke" ? 2 : 4)) return;
+      if (++joinTries < 2) return;
     }
     if (s === "findes-ikke") showJoin("Vi fandt ikke noget spil med den kode. Tjek koden på storskærmen.");
     if (s === "afbrudt") scene.fail("Vi kan ikke få forbindelse. Tjek, at mobilen er på nettet, og prøv igen."), link?.close(), (link = null);

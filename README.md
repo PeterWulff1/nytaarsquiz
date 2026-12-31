@@ -27,6 +27,7 @@ Lokalt kræver det en lille webserver: `python3 -m http.server` i mappen, og så
 
 | Du vil ændre | Fil |
 |---|---|
+| Reservevej, når direkte forbindelse er spærret | `js/reserve.js` |
 | De rigtige spørgsmål | `js/questions.js` |
 | Prøvespørgsmål (åbn `skaerm.html?proeve`) | `js/proevespoergsmaal.js` |
 | Hvor tit straffehjulet kommer, læsetid | `js/indstillinger.js` |
