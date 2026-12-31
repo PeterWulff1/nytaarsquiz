@@ -1,0 +1,123 @@
+// Quizzens 26 spørgsmål. Hvor tit hjulet kommer, står i indstillinger.js. Motoren blander selv svar og rækkefølger.
+// correct tæller fra 0. items står i den rigtige rækkefølge. Prøvespørgsmålene ligger i proevespoergsmaal.js.
+
+export const QUESTIONS = [
+  // ---------- 1-5 ----------
+  { id: "r01", type: "tidslinje", category: "Nytår i verden", seconds: 40,
+    text: "Sæt byerne i rækkefølge efter, hvor det først bliver nytår",
+    items: [
+      { label: "Auckland", when: "kl. 12 dansk tid" },
+      { label: "Tokyo", when: "kl. 16 dansk tid" },
+      { label: "Dubai", when: "kl. 21 dansk tid" },
+      { label: "København", when: "kl. 24 dansk tid" },
+      { label: "New York", when: "kl. 6 næste dag" },
+    ] },
+  { id: "r02", type: "vaeddemaal", category: "Verdenspolitik", seconds: 30,
+    text: "I starten af 2026 rykkede USA ind i et land og pågreb præsidenten. Hvilket land?",
+    options: ["Venezuela", "Cuba", "Colombia", "Panama"], correct: 0 },
+  { id: "r03", type: "lyn", category: "Pant", seconds: 20, bomb: false,
+    text: "Danskerne satte pantrekord med 247 millioner flasker og dåser på én måned. Hvilken måned?",
+    options: ["Maj", "Juni", "Juli", "August"], correct: 2 },
+  { id: "r04", type: "taet", category: "Biler", seconds: 30,
+    text: "Hvor stor en del af Danmarks biler kører på el i 2026?",
+    min: 0, max: 100, step: 1, unit: "%", answer: 25 },
+  { id: "r05", type: "kort", category: "Vejret", seconds: 40, map: "danmark",
+    text: "Hvor blev den danske varmerekord slået i 2026?",
+    answer: { lon: 10.13, lat: 56.31 }, ogsaa: [{ lon: 10.33, lat: 55.477 }], label: "Ødum ved Aarhus" },
+
+  // ---------- 6-10 ----------
+  { id: "r06", type: "tidslinje", category: "Årets gang", seconds: 40,
+    text: "Sæt begivenhederne fra 2026 i rækkefølge, tidligst først",
+    items: [
+      { label: "Artemis II flyver rundt om Månen", when: "1.-10. april" },
+      { label: "1000-kronesedlen udløber", when: "31. maj" },
+      { label: "Største solformørkelse siden 1954", when: "12. august" },
+      { label: "Zelenskyj taler i Folketinget", when: "11. november" },
+      { label: "GTA 6 udkommer", when: "19. november" },
+    ] },
+  { id: "r07", type: "lyn", category: "Bryggeri", seconds: 20, bomb: false,
+    text: "Hvilket bryggeri stoppede produktionen af Mokaï i 2026?",
+    options: ["Carlsberg", "Royal Unibrew", "Harboe", "Vestfyen"], correct: 1 },
+  { id: "r08", type: "kort", category: "Naturen", seconds: 40, map: "danmark",
+    text: "Hvor var epicentret for jordskælvet i maj?",
+    answer: { lon: 12.42, lat: 55.47 }, label: "Køge Bugt" },
+  { id: "r09", type: "lyn", category: "Dansk rap", seconds: 20, bomb: true,
+    text: "Hvilken rapper fik i 2026 en dom på tre måneders fængsel, som han har anket?",
+    options: ["Gilli", "Sivas", "Kesi", "Benny Jamz"], correct: 3 },
+  { id: "r10", type: "vaeddemaal", category: "Sodavand", seconds: 30,
+    text: "Hvem overtager Pepsi i Danmark fra Royal Unibrew?",
+    options: ["Harboe", "Carlsberg", "Vestfyen", "Arla"], correct: 1 },
+
+  // ---------- 11-15 ----------
+  { id: "r11", type: "taet", category: "Musik", seconds: 30,
+    text: "Hvornår kommer droppet i Eric Prydz' Opus?",
+    min: 0, max: 540, step: 1, unit: "tid", answer: 224 }, // sekunder, vises som 3:44
+  { id: "r12", type: "lyn", category: "Penge", seconds: 20, bomb: false,
+    text: "Hvem blev det første menneske i verden med en formue på 1.000 milliarder dollars?",
+    options: ["Jeff Bezos", "Larry Ellison", "Elon Musk", "Mark Zuckerberg"], correct: 2 },
+  { id: "r13", type: "tidslinje", category: "Vægt", seconds: 40,
+    text: "Sæt tingene i rækkefølge fra lettest til tungest",
+    items: [
+      { label: "En Big Mac", when: "ca. 220 g" },
+      { label: "iPhone Duo", when: "254 g" },
+      { label: "En fuld øldåse, 33 cl", when: "ca. 345 g" },
+      { label: "VM-bolden Trionda", when: "420-445 g" },
+      { label: "En guldmedalje fra vinter-OL", when: "506 g" },
+    ] },
+  { id: "r14", type: "taet", category: "Kriminalitet", seconds: 30,
+    text: "Tyve stjal en lastbil med 12 ton KitKat. Hvor mange KitKat var der cirka i den?",
+    min: 0, max: 1500000, step: 1000, unit: "stk.", answer: 414000 }, // præcis 413.793
+  { id: "r15", type: "vaeddemaal", category: "Kendte", seconds: 30,
+    text: "Hvad blev sangeren Christopher bidt af, så han røg på hospitalet?",
+    options: ["En hund", "En grævling", "En hugorm", "En sæl"], correct: 2 },
+
+  // ---------- 16-20 ----------
+  { id: "r16", type: "lyn", category: "Europa", seconds: 20, bomb: false,
+    text: "Hvilket land skiftede til euro i 2026?",
+    options: ["Bulgarien", "Rumænien", "Ungarn", "Tjekkiet"], correct: 0 },
+  { id: "r17", type: "kort", category: "Arkæologi", seconds: 40, map: "verden",
+    text: "Hvor fandt dykkere i 2026 verdens ældste skibsvrag?",
+    answer: { lon: 29.86, lat: 36.18 }, label: "Kekova, Tyrkiet" },
+  { id: "r18", type: "lyn", category: "Hacking", seconds: 20, bomb: true,
+    text: "Hvilket password gav efter hackerens eget udsagn adgang til 8,8 millioner CPR-numre?",
+    options: ["password", "123456", "Danmark2026", "qwerty"], correct: 1 },
+  { id: "r19", type: "taet", category: "Spil", seconds: 30,
+    text: "Hvor mange fuglearter er der i GTA 6?",
+    min: 0, max: 200, step: 1, unit: "arter", answer: 60 },
+  { id: "r20", type: "vaeddemaal", category: "Hitlisten", seconds: 30,
+    text: "Hvilken sang slog en 73 år gammel rekord som nummer 1 i England?",
+    options: ["Ordinary", "Golden", "Messy", "Rein Me In"], correct: 3 },
+
+  // ---------- 21-25 ----------
+  { id: "r21", type: "lyn", category: "Google", seconds: 20, bomb: false,
+    text: "Hvad topper Googles liste over årets søgninger i Danmark?",
+    options: ["Solformørkelse", "Kandidattest", "Sønderthon 2.0", "GTA 6"], correct: 1 },
+  { id: "r22", type: "tidslinje", category: "Film", seconds: 40,
+    text: "Sæt filmene i rækkefølge. Den, der tjente mest, først",
+    items: [
+      { label: "Spider-Man: Brand New Day", when: "2,5 mia. dollars" },
+      { label: "The Odyssey", when: "1,8 mia. dollars" },
+      { label: "Toy Story 5", when: "1,15 mia. dollars" },
+      { label: "Michael", when: "1,03 mia. dollars" },
+    ] },
+  { id: "r23", type: "lyn", category: "Stjernetegn", seconds: 20, bomb: false,
+    text: "Hvilket år bliver 2027 i den kinesiske kalender?",
+    options: ["Ildhestens år", "Vandtigerens år", "Ildgedens år", "Metalrottens år"], correct: 2 },
+  { id: "r24", type: "kort", category: "Fodbold", seconds: 40, map: "verden",
+    text: "Hvor blev VM-finalen i fodbold spillet?",
+    answer: { lon: -74.074, lat: 40.813 }, label: "New York", skjul: ["New York"] },
+  { id: "r25", type: "lyn", category: "Røveri", seconds: 20, bomb: true,
+    text: "I hvilket storcenter stjal maskerede røvere Pokémon-kort for mindst 700.000 kroner?",
+    options: ["Field's", "Rødovre Centrum", "Waves", "Lyngby Storcenter"], correct: 3 },
+
+  // ---------- 26: finalen, dobbelte point ----------
+  { id: "r26", type: "tidslinje", category: "Finalen", seconds: 40,
+    text: "Sæt i rækkefølge efter, hvor længe det varede. Kortest først",
+    items: [
+      { label: "Den totale solformørkelse", when: "godt 2 minutter" },
+      { label: "Artemis II rundt om Månen", when: "ca. 10 dage" },
+      { label: "Sønderthon 2.0", when: "15 døgn" },
+      { label: "Regeringsdannelsen", when: "69 dage" },
+      { label: "Rein Me In som nr. 1 i England", when: "23 uger" },
+    ] },
+];
